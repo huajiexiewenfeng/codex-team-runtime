@@ -268,3 +268,29 @@ node src/cli.mjs metrics-export <state.json> <ledger.json> <新输出目录> [as
 单团队正式三视图及固定来源启动方式见 [Dashboard v2](docs/dashboard-ui-v2.md)。
 
 Windows 登录恢复：见 [登录恢复安装、注册与禁用](docs/watchdog-login-recovery.md)。恢复功能随独立安装包交付，需显式固定安装和生产清单哈希；默认检查，不自动注册。
+
+
+## 本机总工作台
+
+运行 `node src/cli.mjs workbench-serve <manifest.json> [--port N]`，打开终端输出的本机 URL。URL fragment 是本次服务随机访问凭证；服务关闭后失效。仅监听 127.0.0.1，所有 API 需要 Bearer 凭证，只支持 GET。
+
+可信本地 manifest 示例（路径相对 manifest 所在目录）：
+
+```json
+{
+  "schemaVersion": 1,
+  "teams": [
+    {"teamId": "demo-team", "name": "示例团队", "statePath": "state.json", "metricsReportPath": "daily/report.json", "timelineIndexPath": "timeline/index.json"}
+  ]
+}
+```
+
+`metricsReportPath`、`timelineIndexPath`、顶层 `controlRoot` 均可省略；Registry v2 团队可通过顶层 `pythonExecutable` 或环境变量 `CODEX_TEAM_CONTEXT_PYTHON` 指定现有 runtime Python。使用正式 runtime 与 Registry 只读投影，不修改团队。manifest 是启动时固定的可信配置；每次 API 请求重读持久状态与绑定报告，单队失败不会替换成其他团队，也不保留旧快照冒充当前数据。更改 manifest 后重启服务。
+
+日报复用原 dashboard 绑定的 `report.json`，保留按天/角色 Token、已观测 MCP、原因及结果；未知与未归属保持 null / explicit-only，不按任务负责人分摊。只接受日报 teamId 与当前团队一致的报告。时间线索引 schemaVersion:1、teamId、reports:[{taskId,path}] 复用已有格式，仅展示已归档观测区间与未归因间隔，不采集聊天或日志。辅助源出错时任务状态仍可用。
+
+本地启动器可 `import {startTeamWorkbench} from "./src/team-workbench-server.mjs"` 并调用 `await startTeamWorkbench({manifestPath,port})`，返回 `{url,origin,close}`；`await close()` 关闭服务。API 详细白名单字段见 [TEAM-WORKBENCH-API.md](TEAM-WORKBENCH-API.md)。Watchdog 页面读取专用只读投影，不执行 status/check 或修复动作。
+
+纯夹具验收：运行 `node src/cli.mjs workbench-serve examples/team-workbench/manifest.json --port 0`。示例包含一个正常团队与一个缺数据团队，均不关联真实工作记录。
+
+Manager 首页汇报：每队可配置独立的 `managerReportPath`。在原 Manager 会话既有目标变化、阻塞/解除与验收检查点，使用 `node src/cli.mjs workbench-report <manifest.json> <request.json>` 按目标 upsert；完整 JSON、caller 核对和归组口径见 [Manager 汇报说明](docs/team-workbench-manager-report.md)。页面没有有效汇报时显示明确标注的真实 open/最近 closed 轮次，不编造用户原话或目标完成率。

@@ -14,6 +14,18 @@ Refresh only approved sources; explicit new paths use reviewed CAS plans. Dashbo
 remains read-only, old cache/leases say configuration unverified until a new
 approved refresh, and no scope renewal is implicit in member identity.
 
+## Manager goal reports in the local Team Workbench
+
+Only an existing Manager whose team is explicitly bound to this local workbench updates its own report, in the original Manager conversation. At the existing goal/stage, blocker/clearance and acceptance checkpoints, write a concise report only if something materially changed. No polling, Worker dialogue reads, additional Worker steps, reporting timers or new Manager chat. A report is Manager-declared presentation evidence; it is not a user approval, business acceptance or host authentication token.
+
+Locate the verified installed runtime and private manifest through the local `<CODEX_HOME>/team-workbench/active.json` (or the installation's existing active-file location). Read that active file's actual locator fields rather than guessing paths; verify the same team has an independent `managerReportPath`. Do not edit the active file, installation, manifest bindings or another team's report as part of ordinary reporting. Follow the installed `docs/team-workbench-manager-report.md` contract and run:
+
+`node <verified-runtime-root>/src/cli.mjs workbench-report <verified-manifest.json> <owned-request.json>`
+
+The request carries the existing verified `team_id`, `actor_host_id`, `actor_thread_id`, `reason: "manual"` and one goal. Reuse the current Manager binding; do not derive it from a Worker receipt or copy another team's identity. The command checks current state/Registry Manager binding and, when supplied by the host, matches `CODEX_THREAD_ID` / `CODEX_HOST_ID` against the caller. Self-filled request fields alone are not authentication. Missing/stale/conflicting identity holds the write; recover only through the existing role-recovery entry.
+
+Use a stable goal ID, a recognizable title and the user's actual request text, then current work, recent completion, blockers and user decisions. Set only explicit `roundIds` / `taskIds`; never infer a user-goal mapping from task titles or authors. Upsert preserves other goals. Runtime-derived counts use the unique union of associated tasks and show approved / non-cancelled denominator plus cancellation count; no association means unknown counts. Missing/unavailable or foreign-binding Manager reports fall back to clearly-labelled true rounds, not fabricated user requests or completion rates. The local HTTP surface stays read-only.
+
 ## Explicit task and step recording
 
 When authorized step-duration recording is requested, follow

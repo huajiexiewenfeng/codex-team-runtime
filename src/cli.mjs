@@ -18,6 +18,19 @@ async function exportView(state,directory,asOf,roundId) {
  return view;
 }
 export async function run(args,output=console.log) {
+ if(args[0]==='workbench-report'){
+  if(args.length!==3)throw Error('workbench-report <manifest.json> <request.json>');
+  const {loadWorkbenchManifest}=await import('./team-workbench-data.mjs'),{upsertWorkbenchManagerReport}=await import('./team-workbench-report.mjs');
+  const manifest=await loadWorkbenchManifest(resolve(args[1])),request=await json(resolve(args[2]));const team=manifest.teams.find(t=>t.teamId===request.team_id);if(!team)throw Error('Report team is not registered');
+  const result=await upsertWorkbenchManagerReport({team,request,pythonExecutable:manifest.pythonExecutable,inputPaths:[manifest.manifestPath,...manifest.teams.flatMap(t=>[t.statePath,t.metricsReportPath,t.timelineIndexPath].filter(Boolean))]});output(JSON.stringify(result,null,2));return result;
+ }
+ if(args[0]==='workbench-serve'){
+
+  if(![2,4].includes(args.length)||(args.length===4&&(args[2]!=='--port'||!/^\d+$/.test(args[3]))))throw Error('workbench-serve <manifest.json> [--port N]');
+  const {startTeamWorkbench}=await import('./team-workbench-server.mjs');
+  const service=await startTeamWorkbench({manifestPath:resolve(args[1]),...(args.length===4?{port:Number(args[3])}:{})});output(service.url);return service;
+ }
+
  if(args[0]?.startsWith('watchdog-')) {
   const {configureWatchdog,watchdogStatus,checkWatchdog,startWatchdogService}=await import('./watchdog-runtime.mjs');
   const [command,...values]=args;

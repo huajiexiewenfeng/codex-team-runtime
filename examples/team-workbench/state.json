@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 1,
+  "version": 16,
+  "updatedAt": "2026-09-05T00:16:00.000Z",
+  "team": {
+    "id": "demo-team",
+    "name": "Team Runtime · 最小纵向切片",
+    "source": {
+      "kind": "fixture",
+      "ref": "offline-demo-v1"
+    }
+  },
+  "members": [
+    {
+      "id": "manager",
+      "role": "Manager",
+      "name": "Manager",
+      "lifecycle": "active",
+      "binding": {
+        "status": "bound",
+        "hostId": "fixture-host",
+        "threadId": "fixture-manager"
+      }
+    },
+    {
+      "id": "liaison",
+      "role": "Liaison",
+      "name": "Liaison",
+      "lifecycle": "active",
+      "binding": {
+        "status": "bound",
+        "hostId": "fixture-host",
+        "threadId": "fixture-liaison"
+      }
+    },
+    {
+      "id": "worker-01",
+      "role": "Worker",
+      "name": "Worker worker-01",
+      "lifecycle": "active",
+      "binding": {
+        "status": "bound",
+        "hostId": "fixture-host",
+        "threadId": "fixture-worker-01"
+      }
+    },
+    {
+      "id": "worker-02",
+      "role": "Worker",
+      "name": "Worker worker-02",
+      "lifecycle": "active",
+      "binding": {
+        "status": "bound",
+        "hostId": "fixture-host",
+        "threadId": "fixture-worker-02"
+      }
+    },
+    {
+      "id": "worker-03",
+      "role": "Worker",
+      "name": "Worker worker-03",
+      "lifecycle": "active",
+      "binding": {
+        "status": "bound",
+        "hostId": "fixture-host",
+        "threadId": "fixture-worker-03"
+      }
+    },
+    {
+      "id": "worker-04",
+      "role": "Worker",
+      "name": "Worker worker-04",
+      "lifecycle": "active",
+      "binding": {
+        "status": "bound",
+        "hostId": "fixture-host",
+        "threadId": "fixture-worker-04"
+      }
+    }
+  ],
+  "rounds": [
+    {
+      "id": "round-demo",
+      "title": "离线演示轮次",
+      "status": "open",
+      "openedAt": "2026-09-05T00:01:00.000Z",
+      "closedAt": null,
+      "members": [
+        {
+          "id": "manager",
+          "role": "Manager",
+          "name": "Manager",
+          "lifecycle": "active",
+          "binding": {
+            "status": "bound",
+            "hostId": "fixture-host",
+            "threadId": "fixture-manager"
+          }
+        },
+        {
+          "id": "liaison",
+          "role": "Liaison",
+          "name": "Liaison",
+          "lifecycle": "active",
+          "binding": {
+            "status": "bound",
+            "hostId": "fixture-host",
+            "threadId": "fixture-liaison"
+          }
+        },
+        {
+          "id": "worker-01",
+          "role": "Worker",
+          "name": "Worker worker-01",
+          "lifecycle": "active",
+          "binding": {
+            "status": "bound",
+            "hostId": "fixture-host",
+            "threadId": "fixture-worker-01"
+          }
+        },
+        {
+          "id": "worker-02",
+          "role": "Worker",
+          "name": "Worker worker-02",
+          "lifecycle": "active",
+          "binding": {
+            "status": "bound",
+            "hostId": "fixture-host",
+            "threadId": "fixture-worker-02"
+          }
+        },
+        {
+          "id": "worker-03",
+          "role": "Worker",
+          "name": "Worker worker-03",
+          "lifecycle": "active",
+          "binding": {
+            "status": "bound",
+            "hostId": "fixture-host",
+            "threadId": "fixture-worker-03"
+          }
+        },
+        {
+          "id": "worker-04",
+          "role": "Worker",
+          "name": "Worker worker-04",
+          "lifecycle": "active",
+          "binding": {
+            "status": "bound",
+            "hostId": "fixture-host",
+            "threadId": "fixture-worker-04"
+          }
+        }
+      ]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-1",
+      "roundId": "round-demo",
+      "title": "状态持久化",
+      "workerId": "worker-01",
+      "required": true,
+      "assignedAt": "2026-09-05T00:02:00.000Z",
+      "status": "approved",
+      "completedAt": "2026-09-05T00:09:00.000Z",
+      "stages": [
+        {
+          "status": "executing",
+          "startedAt": "2026-09-05T00:02:00.000Z",
+          "endedAt": "2026-09-05T00:07:00.000Z"
+        },
+        {
+          "status": "submitted",
+          "startedAt": "2026-09-05T00:07:00.000Z",
+          "endedAt": "2026-09-05T00:08:00.000Z"
+        },
+        {
+          "status": "reviewing",
+          "startedAt": "2026-09-05T00:08:00.000Z",
+          "endedAt": "2026-09-05T00:09:00.000Z"
+        },
+        {
+          "status": "approved",
+          "startedAt": "2026-09-05T00:09:00.000Z",
+          "endedAt": null
+        }
+      ],
+      "submissions": 1,
+      "observations": [
+        {
+          "id": "demo-event-6",
+          "at": "2026-09-05T00:06:00.000Z",
+          "observedAt": "2026-09-05T00:05:00.000Z",
+          "summary": "示例：原子写入测试通过",
+          "progress": true,
+          "source": {
+            "kind": "fixture",
+            "ref": "offline-demo-v1"
+          }
+        }
+      ],
+      "acceptance": {
+        "actor": "manager",
+        "at": "2026-09-05T00:09:00.000Z",
+        "summary": "示例独立复核通过（非真实项目交付）",
+        "evidence": [
+          "fixture:test-result"
+        ]
+      }
+    },
+    {
+      "id": "T-2",
+      "roundId": "round-demo",
+      "title": "审查与返工闭环",
+      "workerId": "worker-02",
+      "required": true,
+      "assignedAt": "2026-09-05T00:03:00.000Z",
+      "status": "reviewing",
+      "completedAt": null,
+      "stages": [
+        {
+          "status": "executing",
+          "startedAt": "2026-09-05T00:03:00.000Z",
+          "endedAt": "2026-09-05T00:10:00.000Z"
+        },
+        {
+          "status": "submitted",
+          "startedAt": "2026-09-05T00:10:00.000Z",
+          "endedAt": "2026-09-05T00:11:00.000Z"
+        },
+        {
+          "status": "reviewing",
+          "startedAt": "2026-09-05T00:11:00.000Z",
+          "endedAt": "2026-09-05T00:12:00.000Z"
+        },
+        {
+          "status": "rework",
+          "startedAt": "2026-09-05T00:12:00.000Z",
+          "endedAt": "2026-09-05T00:13:00.000Z"
+        },
+        {
+          "status": "submitted",
+          "startedAt": "2026-09-05T00:13:00.000Z",
+          "endedAt": "2026-09-05T00:14:00.000Z"
+        },
+        {
+          "status": "reviewing",
+          "startedAt": "2026-09-05T00:14:00.000Z",
+          "endedAt": null
+        }
+      ],
+      "submissions": 2,
+      "observations": [],
+      "acceptance": null
+    },
+    {
+      "id": "T-3",
+      "roundId": "round-demo",
+      "title": "宿主导航验证",
+      "workerId": "worker-03",
+      "required": true,
+      "assignedAt": "2026-09-05T00:04:00.000Z",
+      "status": "blocked",
+      "completedAt": null,
+      "stages": [
+        {
+          "status": "executing",
+          "startedAt": "2026-09-05T00:04:00.000Z",
+          "endedAt": "2026-09-05T00:15:00.000Z"
+        },
+        {
+          "status": "blocked",
+          "startedAt": "2026-09-05T00:15:00.000Z",
+          "endedAt": null
+        }
+      ],
+      "submissions": 0,
+      "observations": [],
+      "acceptance": null
+    },
+    {
+      "id": "T-4",
+      "roundId": "round-demo",
+      "title": "历史观察导入",
+      "workerId": "worker-04",
+      "required": true,
+      "assignedAt": null,
+      "status": "executing",
+      "completedAt": null,
+      "stages": [
+        {
+          "status": "executing",
+          "startedAt": null,
+          "endedAt": null
+        }
+      ],
+      "submissions": 0,
+      "observations": [
+        {
+          "id": "demo-event-16",
+          "at": "2026-09-05T00:16:00.000Z",
+          "observedAt": null,
+          "summary": "示例历史记录缺少观察时间",
+          "progress": false,
+          "source": {
+            "kind": "fixture",
+            "ref": "offline-demo-v1"
+          }
+        }
+      ],
+      "acceptance": null
+    }
+  ],
+  "events": [
+    {
+      "id": "demo-event-1",
+      "type": "openRound",
+      "actor": "manager",
+      "at": "2026-09-05T00:01:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo"
+    },
+    {
+      "id": "demo-event-2",
+      "type": "assign",
+      "actor": "manager",
+      "at": "2026-09-05T00:02:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-1"
+    },
+    {
+      "id": "demo-event-3",
+      "type": "assign",
+      "actor": "manager",
+      "at": "2026-09-05T00:03:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-2"
+    },
+    {
+      "id": "demo-event-4",
+      "type": "assign",
+      "actor": "manager",
+      "at": "2026-09-05T00:04:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-3"
+    },
+    {
+      "id": "demo-event-5",
+      "type": "assign",
+      "actor": "manager",
+      "at": "2026-09-05T00:05:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-4"
+    },
+    {
+      "id": "demo-event-6",
+      "type": "observe",
+      "actor": "worker-01",
+      "at": "2026-09-05T00:06:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-1",
+      "summary": "示例：原子写入测试通过"
+    },
+    {
+      "id": "demo-event-7",
+      "type": "submit",
+      "actor": "worker-01",
+      "at": "2026-09-05T00:07:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-1",
+      "summary": "示例交付，待 Manager 检查"
+    },
+    {
+      "id": "demo-event-8",
+      "type": "review",
+      "actor": "manager",
+      "at": "2026-09-05T00:08:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-1"
+    },
+    {
+      "id": "demo-event-9",
+      "type": "approve",
+      "actor": "manager",
+      "at": "2026-09-05T00:09:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-1",
+      "summary": "示例独立复核通过（非真实项目交付）"
+    },
+    {
+      "id": "demo-event-10",
+      "type": "submit",
+      "actor": "worker-02",
+      "at": "2026-09-05T00:10:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-2",
+      "summary": "示例首次提交"
+    },
+    {
+      "id": "demo-event-11",
+      "type": "review",
+      "actor": "manager",
+      "at": "2026-09-05T00:11:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-2"
+    },
+    {
+      "id": "demo-event-12",
+      "type": "rework",
+      "actor": "manager",
+      "at": "2026-09-05T00:12:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-2",
+      "summary": "示例要求补齐时间未知处理"
+    },
+    {
+      "id": "demo-event-13",
+      "type": "submit",
+      "actor": "worker-02",
+      "at": "2026-09-05T00:13:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-2",
+      "summary": "示例第二次提交，等待复验"
+    },
+    {
+      "id": "demo-event-14",
+      "type": "review",
+      "actor": "manager",
+      "at": "2026-09-05T00:14:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-2"
+    },
+    {
+      "id": "demo-event-15",
+      "type": "block",
+      "actor": "manager",
+      "at": "2026-09-05T00:15:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-3",
+      "summary": "尚未验证独立 HTML 的宿主导航接口"
+    },
+    {
+      "id": "demo-event-16",
+      "type": "observe",
+      "actor": "worker-04",
+      "at": "2026-09-05T00:16:00.000Z",
+      "source": {
+        "kind": "fixture",
+        "ref": "offline-demo-v1"
+      },
+      "roundId": "round-demo",
+      "taskId": "T-4",
+      "summary": "示例历史记录缺少观察时间"
+    }
+  ],
+  "reporting": {
+    "enabled": true,
+    "desired": "running",
+    "actual": "unknown",
+    "intentVersion": 1,
+    "offlineReceipt": null
+  }
+}

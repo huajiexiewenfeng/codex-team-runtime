@@ -1,0 +1,540 @@
+{
+  "daily": {
+    "schemaVersion": 1,
+    "rulesVersion": 1,
+    "teamId": "demo-team",
+    "asOf": "2026-09-05T23:00:00.000Z",
+    "timeZone": "Asia/Shanghai",
+    "from": "2026-09-05",
+    "to": "2026-09-05",
+    "sourceVersion": 16,
+    "runtimeVersion": "unknown",
+    "days": [
+      {
+        "date": "2026-09-05",
+        "records": 1,
+        "totals": {
+          "input": {
+            "known": 100,
+            "knownRecords": 1,
+            "missingRecords": 0
+          },
+          "cachedInput": {
+            "known": 30,
+            "knownRecords": 1,
+            "missingRecords": 0
+          },
+          "nonCachedInput": {
+            "known": 70,
+            "knownRecords": 1,
+            "missingRecords": 0
+          },
+          "output": {
+            "known": 20,
+            "knownRecords": 1,
+            "missingRecords": 0
+          },
+          "reasoningOutput": {
+            "known": 5,
+            "knownRecords": 1,
+            "missingRecords": 0
+          },
+          "net": {
+            "known": 90,
+            "knownRecords": 1,
+            "missingRecords": 0
+          },
+          "total": {
+            "known": 120,
+            "knownRecords": 1,
+            "missingRecords": 0
+          }
+        },
+        "byRole": [
+          {
+            "role": "Manager",
+            "metrics": {
+              "input": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              }
+            }
+          },
+          {
+            "role": "Liaison",
+            "metrics": {
+              "input": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              }
+            }
+          },
+          {
+            "role": "Worker",
+            "metrics": {
+              "input": {
+                "known": 100,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": 30,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": 70,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": 20,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": 5,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": 90,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": 120,
+                "knownRecords": 1,
+                "missingRecords": 0
+              }
+            }
+          },
+          {
+            "role": "Unknown",
+            "metrics": {
+              "input": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              }
+            }
+          }
+        ],
+        "byMember": [
+          {
+            "memberId": "manager",
+            "role": "Manager",
+            "metrics": {
+              "input": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              }
+            }
+          },
+          {
+            "memberId": "liaison",
+            "role": "Liaison",
+            "metrics": {
+              "input": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              }
+            }
+          },
+          {
+            "memberId": "worker-01",
+            "role": "Worker",
+            "metrics": {
+              "input": {
+                "known": 100,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": 30,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": 70,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": 20,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": 5,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": 90,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": 120,
+                "knownRecords": 1,
+                "missingRecords": 0
+              }
+            }
+          },
+          {
+            "memberId": "worker-02",
+            "role": "Worker",
+            "metrics": {
+              "input": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              }
+            }
+          },
+          {
+            "memberId": "worker-03",
+            "role": "Worker",
+            "metrics": {
+              "input": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              }
+            }
+          },
+          {
+            "memberId": "worker-04",
+            "role": "Worker",
+            "metrics": {
+              "input": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": null,
+                "knownRecords": 0,
+                "missingRecords": 0
+              }
+            }
+          }
+        ],
+        "byModel": [
+          {
+            "model": "fixture-model",
+            "metrics": {
+              "input": {
+                "known": 100,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "cachedInput": {
+                "known": 30,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "nonCachedInput": {
+                "known": 70,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "output": {
+                "known": 20,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "reasoningOutput": {
+                "known": 5,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "net": {
+                "known": 90,
+                "knownRecords": 1,
+                "missingRecords": 0
+              },
+              "total": {
+                "known": 120,
+                "knownRecords": 1,
+                "missingRecords": 0
+              }
+            }
+          }
+        ],
+        "approvedTasks": 1,
+        "coverage": {
+          "status": "unverified",
+          "expectedMembers": null,
+          "observedMembers": 1,
+          "ratio": null
+        }
+      }
+    ],
+    "limitations": [
+      {
+        "code": "observed_records_only",
+        "summary": "Daily metrics cover only imported observed usage records, not full team activity"
+      },
+      {
+        "code": "coverage_unverified",
+        "summary": "Observed members and records do not establish complete team coverage"
+      },
+      {
+        "code": "runtime_version_unknown",
+        "summary": "Historical runtime version is not available from the supplied state and ledger"
+      }
+    ]
+  },
+  "mcpCalls": [],
+  "sourceKinds": [
+    "fixture"
+  ],
+  "observationCoverage": {
+    "usageRecords": 1,
+    "recordsWithObservation": 0,
+    "ratio": 0,
+    "label": "用量记录附带观察比例",
+    "collectionStatus": "not-collected"
+  }
+}

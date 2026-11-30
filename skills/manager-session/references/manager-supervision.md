@@ -16,6 +16,8 @@ Find work via `supervision-plan.taskChecks` and `pendingSubmissions`, including 
 
 Use the catalog `reason` that matches the actual trigger: e.g. `before_review` for a pre-review summary, `before_dispatch` for the dispatch checkpoint, and `resume` or `post_compaction` for that recovery. Within the same dispatch checkpoint keep its trigger when recording the native result; record the actual delivery result in `result.outcome`. Use `manual` for an ad hoc call and `unknown` only when uncertain. A field error does not change the trigger or authorize an automatic retry.
 
+For an already-bound local Team Workbench, the existing Manager maintains its own user-recognizable goals and concise reports at these same checkpoints: a goal is established or its stage changes, a blocker appears/clears, or acceptance completes. Write only a material change, using the verified original Manager identity and [local report entry](dashboard.md#manager-goal-reports-in-the-local-team-workbench). Do not poll, read Worker conversations, add Worker steps or start a new Manager chat for reporting. Goals link only explicit round/task IDs; reports do not accept work or mutate team state.
+
 ## Supported native projection and execution limits
 
 At the existing authorized pre-dispatch idle check, use the Manager-only [fixed readiness template](../scripts/functions-exec-thread-ready-template.js). Only verified same-local-host notLoaded permits one visible open and one exact recheck; all non-ready results hold. Existing admission and pre-send checks still apply.

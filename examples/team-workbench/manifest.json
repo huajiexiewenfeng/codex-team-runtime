@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "teams": [
+    {
+      "teamId": "demo-team",
+      "name": "离线演示团队",
+      "statePath": "state.json",
+      "metricsReportPath": "metrics.json",
+      "timelineIndexPath": "timeline-index.json"
+    },
+    {
+      "teamId": "missing-team",
+      "name": "缺数据隔离示例",
+      "statePath": "missing.json"
+    }
+  ]
+}

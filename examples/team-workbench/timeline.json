@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "rulesVersion": "task-timeline-v2",
+  "processRulesVersion": "native-process-v1",
+  "teamId": "demo-team",
+  "taskId": "T-1",
+  "timeZone": "Asia/Shanghai",
+  "experimentId": null,
+  "sources": [],
+  "events": [
+    {
+      "eventId": "start",
+      "observedAt": "2026-09-05T00:06:00.000Z",
+      "kind": "tool-call",
+      "tool": "fixture-build",
+      "role": "Worker"
+    },
+    {
+      "eventId": "end",
+      "observedAt": "2026-09-05T00:06:02.000Z",
+      "kind": "tool-result",
+      "role": "Worker"
+    }
+  ],
+  "spans": [
+    {
+      "kind": "outer-tool-call",
+      "startEventId": "start",
+      "endEventId": "end",
+      "durationMs": 2000,
+      "completionKnown": true
+    }
+  ],
+  "asyncSpans": [],
+  "processSpans": [],
+  "reportedDurations": [],
+  "gaps": [
+    {
+      "kind": "unattributed-log-gap",
+      "startEventId": "start",
+      "endEventId": "end",
+      "durationMs": 2000
+    }
+  ],
+  "endToEndMs": null,
+  "milestones": {
+    "requestEventId": null,
+    "deliveryEventId": null
+  },
+  "observedToolUnionMs": 2000,
+  "coverage": {
+    "status": "partial",
+    "association": "analyst-scoped",
+    "missing": [
+      "inner-tool-execution-boundaries",
+      "nested-process-continuations",
+      "business-state-events",
+      "request-milestone",
+      "delivery-milestone"
+    ]
+  },
+  "diagnostics": []
+}
