@@ -1,7 +1,14 @@
 import { createServer } from 'node:http';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { loadWorkbenchManifest, readTeamWorkbench } from './team-workbench-data.mjs';
+import { isAbsolute } from 'node:path';
+import { createWorkbenchRegistryRunner } from './workbench-registry-runner.mjs';
+import {
+  loadWorkbenchManifest,
+  readTeamWorkbench,
+  WORKBENCH_EXPORT_TIMEOUT_MS,
+} from './team-workbench-data.mjs';
+import { readState } from './store.mjs';
 
 const security = {
   'Cache-Control': 'no-store',
@@ -23,14 +30,67 @@ export async function startTeamWorkbench({
   read,
   now = Date.now,
   readWatchdog,
+  exportTimeout = WORKBENCH_EXPORT_TIMEOUT_MS,
 } = {}) {
   if (typeof manifestPath !== 'string' || !manifestPath.trim())
     throw Error('workbench-serve requires a manifest path');
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw Error('Invalid workbench port');
+  if (
+    !Number.isInteger(exportTimeout) ||
+    exportTimeout < 1 ||
+    exportTimeout > WORKBENCH_EXPORT_TIMEOUT_MS
+  )
+    throw Error('Invalid workbench export timeout');
   const manifest = await loadWorkbenchManifest(manifestPath),
     token = randomBytes(32).toString('hex'),
     credential = Buffer.from('Bearer ' + token);
   let origin, host;
+  let readQueue = Promise.resolve();
+  const pythonExecutable = manifest.pythonExecutable ?? process.env.CODEX_TEAM_CONTEXT_PYTHON;
+  const registryRunner =
+    !read && typeof pythonExecutable === 'string' && isAbsolute(pythonExecutable)
+      ? createWorkbenchRegistryRunner({ pythonExecutable })
+      : null;
+  const underlyingRead = read ?? ((path, options) =>
+    readState(path, registryRunner ? { ...options, execFile: registryRunner.execFile } : options));
+  const inFlightReads = new Map();
+  const readOne = (path, options) => {
+    const key = JSON.stringify([path, options.python ?? null, options.exportTimeout]);
+    if (inFlightReads.has(key)) return inFlightReads.get(key);
+    const pending = readQueue.then(() => underlyingRead(path, options));
+    // The queue retains no state, successful or failed. It serializes only
+    // active exports, including the existing exact-task ownership check.
+    readQueue = pending.then(
+      () => undefined,
+      () => undefined,
+    );
+    const shared = pending.finally(() => inFlightReads.delete(key));
+    inFlightReads.set(key, shared);
+    return shared;
+  };
+  let inFlightSnapshot = null;
+  const current = () => {
+    if (!inFlightSnapshot) {
+      inFlightSnapshot = readTeamWorkbench(manifest, { read: readOne, now, exportTimeout }).finally(
+        () => {
+          inFlightSnapshot = null;
+        },
+      );
+    }
+    return inFlightSnapshot;
+  };
+  const inFlightViews = new Map();
+  const projected = (teamId, projection) => {
+    const key = JSON.stringify([teamId, projection]);
+    if (!inFlightViews.has(key)) {
+      const pending = readTeamWorkbench(
+        { ...manifest, teams: manifest.teams.filter((t) => t.teamId === teamId) },
+        { read: readOne, now, exportTimeout, projection },
+      ).finally(() => inFlightViews.delete(key));
+      inFlightViews.set(key, pending);
+    }
+    return inFlightViews.get(key);
+  };
   const server = createServer(async (req, res) => {
     const send = (status, value, type = 'application/json; charset=utf-8', extra = {}) => {
       res.writeHead(status, { ...security, 'Content-Type': type, ...extra });
@@ -59,9 +119,13 @@ export async function startTeamWorkbench({
       if (supplied.length !== credential.length || !timingSafeEqual(supplied, credential))
         return fail(401, 'credential_required');
       if (
-        !['/api/workbench', '/api/workbench/watchdog', '/api/workbench/identity'].includes(
-          url.pathname,
-        )
+        ![
+          '/api/workbench',
+          '/api/workbench/watchdog',
+          '/api/workbench/identity',
+          '/api/workbench/overview',
+          '/api/workbench/details',
+        ].includes(url.pathname)
       )
         return fail(404, 'not_found');
       if (url.pathname === '/api/workbench/identity') {
@@ -69,12 +133,38 @@ export async function startTeamWorkbench({
         return send(
           200,
           JSON.stringify({ schemaVersion: 1, teamIds: manifest.teams.map((t) => t.teamId) }),
+          undefined,
+          { 'X-Workbench-Projections': 'per-team-v1' },
         );
+      }
+      if (['/api/workbench/overview', '/api/workbench/details'].includes(url.pathname)) {
+        const overview = url.pathname.endsWith('/overview'),
+          allowed = overview ? ['teamId'] : ['teamId', 'view'];
+        if (
+          [...url.searchParams.keys()].some((k) => !allowed.includes(k)) ||
+          allowed.some(
+            (k) => url.searchParams.getAll(k).length !== 1 || !url.searchParams.get(k)?.trim(),
+          )
+        )
+          return fail(400, 'invalid_query');
+        const teamId = url.searchParams.get('teamId'),
+          projection = overview ? 'overview' : url.searchParams.get('view');
+        if (
+          !['overview', 'tasks', 'metrics', 'timeline'].includes(projection) ||
+          (!overview && projection === 'overview')
+        )
+          return fail(400, 'invalid_query');
+        if (!manifest.teams.some((t) => t.teamId === teamId)) return fail(404, 'target_not_found');
+        try {
+          return send(200, JSON.stringify(await projected(teamId, projection)));
+        } catch {
+          return fail(503, 'source_unavailable');
+        }
       }
       if (url.pathname === '/api/workbench') {
         if (url.search) return fail(400, 'invalid_query');
         try {
-          const value = await readTeamWorkbench(manifest, { read, now });
+          const value = await current();
           return send(200, JSON.stringify(value));
         } catch {
           return fail(503, 'source_unavailable');
@@ -96,7 +186,7 @@ export async function startTeamWorkbench({
         if (taskId) {
           const view = await readTeamWorkbench(
             { ...manifest, teams: manifest.teams.filter((t) => t.teamId === teamId) },
-            { read, now },
+            { read: readOne, now, exportTimeout },
           );
           if (!view.teams[0]?.available) return fail(503, 'source_unavailable');
           if (!view.teams[0].tasks.some((t) => t.id === taskId))
@@ -139,6 +229,7 @@ export async function startTeamWorkbench({
     close: () =>
       new Promise((ok, bad) => {
         server.close((error) => (error ? bad(error) : ok()));
+        registryRunner?.close();
         server.closeIdleConnections?.();
       }),
   };

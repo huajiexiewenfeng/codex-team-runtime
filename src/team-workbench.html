@@ -8,28 +8,34 @@
     <link rel="stylesheet" href="./team-workbench.css" />
   </head>
   <body>
-    <header class="top">
-      <span class="mark">tr</span><strong>codex team runtime</strong
-      ><span class="muted">/ 我的团队</span
-      ><span class="readonly">只读工作台</span>
-    </header>
     <div class="frame">
-      <aside>
+      <aside class="rail">
+        <div class="brand">
+          <span class="brandmark" aria-hidden="true"></span
+          ><strong>Codex Team Runtime</strong>
+        </div>
+        <nav id="views" class="view-nav" aria-label="工作台视图"></nav>
+        <hr class="rail-cut" />
         <h2>团队范围</h2>
-        <nav id="teams" aria-label="团队筛选"></nav>
-        <p class="note">团队筛选贯穿所有视图。<br />↗ 可直接打开 Manager。</p>
-        <p class="note bottom">
-          只展示读取到的证据。<br />缺失、未知和已观测为零分别显示。
-        </p>
+        <nav
+          id="teams"
+          aria-label="团队筛选"
+          title="团队筛选贯穿所有视图；↗ 打开该团队 Manager"
+        ></nav>
       </aside>
-      <main>
-        <div class="intro">
-          <div>
-            <h1>总工作台</h1>
-            <p class="muted">用户目标、最近工作与下一步</p>
-          </div>
-          <div class="refresh">
-            <div>
+      <div class="workbench-body">
+        <main id="main">
+          <header
+            id="toolbar"
+            class="workbench-toolbar"
+            data-notice-tone="normal"
+          >
+            <h1>工作台</h1>
+            <p id="notice" role="status" class="notice" data-tone="normal">
+              正在读取快照…
+            </p>
+            <span id="stamp" class="note"></span>
+            <div class="refresh">
               <button id="refresh">刷新快照</button>
               <button
                 id="auto-refresh"
@@ -39,38 +45,35 @@
                 暂停自动刷新
               </button>
             </div>
-            <span id="stamp" class="note"></span>
-          </div>
-        </div>
-        <p id="notice" role="status" class="notice">正在读取快照…</p>
-        <nav id="views" class="view-nav" aria-label="工作台视图"></nav>
-        <form id="filters" class="filters">
-          <label id="task-label"
-            >执行任务
-            <select id="task" aria-label="任务筛选"></select></label
-          ><label id="role-label"
-            >角色
-            <select id="role">
-              <option value="">全部角色</option>
-              <option>Manager</option>
-              <option>Liaison</option>
-              <option>Worker</option>
-              <option value="Unknown">未知角色</option>
-            </select></label
-          ><label id="date-label"
-            >日期 <input id="date" type="date" /><button
-              id="common-range"
-              type="button"
-            >
-              共同完整区间</button
-            ><button id="all-dates" type="button">全记录</button></label
-          ><button id="clear" type="button">清除筛选</button>
-        </form>
-        <section id="content" aria-live="polite"></section>
-        <footer>
-          时间显示为北京时间（Asia/Shanghai）；刷新只读取数据，不发送消息或修改团队。
-        </footer>
-      </main>
+          </header>
+          <form id="filters" class="filters">
+            <label id="task-label"
+              >执行任务
+              <select id="task" aria-label="任务筛选"></select></label
+            ><label id="role-label"
+              >角色
+              <select id="role">
+                <option value="">全部角色</option>
+                <option>Manager</option>
+                <option>Liaison</option>
+                <option>Worker</option>
+                <option value="Unknown">未知角色</option>
+              </select></label
+            ><label id="date-label"
+              >日期 <input id="date" type="date" /><button
+                id="common-range"
+                type="button"
+              >
+                共同完整区间</button
+              ><button id="all-dates" type="button">全记录</button></label
+            ><button id="clear" type="button">清除筛选</button>
+          </form>
+          <section id="content" aria-live="polite"></section>
+          <footer>
+            时间显示为北京时间（Asia/Shanghai）；刷新只读取数据，不发送消息或修改团队。
+          </footer>
+        </main>
+      </div>
     </div>
     <script type="module" src="./team-workbench-client.mjs"></script>
   </body>

@@ -54,3 +54,183 @@ test('HTTP rereads independent Manager report while all writes remain local-only
 });
 
 test('authenticated identity is manifest-only and never reads business data',async t=>{const x=await fixture(t);let reads=0;const service=await startTeamWorkbench({manifestPath:x.manifestPath,port:0,read:async()=>{reads++;throw Error('should not read');}});t.after(()=>service.close());const headers={Authorization:'Bearer '+new URLSearchParams(new URL(service.url).hash.slice(1)).get('token')};assert.equal((await fetch(service.origin+'/api/workbench/identity')).status,401);assert.equal((await fetch(service.origin+'/api/workbench/identity?teamId=demo-team',{headers})).status,400);const response=await fetch(service.origin+'/api/workbench/identity',{headers});assert.equal(response.status,200);assert.deepEqual(await response.json(),{schemaVersion:1,teamIds:['demo-team','absent','other']});assert.equal(reads,0);});
+
+
+const exporterFailure = (detail) => new Error('Registry exporter failed: private command/path', {
+  cause: Object.assign(new Error('private exporter detail'), detail),
+});
+
+test('workbench forwards its independent exporter budget with or without configured Python', async () => {
+  const options = [];
+  for (const pythonExecutable of [undefined, 'fixture-python']) {
+    const team = await readWorkbenchTeam({teamId:'demo-team', name:'Demo', statePath:'fixture'}, {
+      pythonExecutable,
+      read: async (_path, received) => {options.push(received); return demoState();},
+    });
+    assert.equal(team.available, true);
+  }
+  assert.deepEqual(options, [{exportTimeout:60_000}, {python:'fixture-python', exportTimeout:60_000}]);
+});
+
+test('only confirmed exporter timeout envelopes receive the timeout enum', async () => {
+  const cases = [
+    [exporterFailure({code:'ETIMEDOUT'}), 'timeout'],
+    [exporterFailure({code:null, killed:true, signal:'SIGTERM'}), 'timeout'],
+    [exporterFailure({code:null, killed:false, signal:'SIGTERM'}), 'source_unavailable'],
+    [exporterFailure({code:null, killed:true, signal:'SIGKILL'}), 'source_unavailable'],
+    [exporterFailure({code:'ERR_CHILD_PROCESS_STDIO_MAXBUFFER', killed:true, signal:'SIGTERM'}), 'source_unavailable'],
+    [exporterFailure({code:1, killed:false, signal:null}), 'source_unavailable'],
+    [exporterFailure({code:'ENOENT'}), 'missing'],
+    [Object.assign(new Error('file/network timed out'), {code:'ETIMEDOUT'}), 'source_unavailable'],
+    [new Error('Registry export binding mismatch'), 'source_unavailable'],
+    [new SyntaxError('private malformed state'), 'source_unavailable'],
+  ];
+  for (const [error, reason] of cases) {
+    const result = await readWorkbenchTeam({teamId:'demo-team', name:'Demo', statePath:'fixture'}, {
+      read:async () => {throw error;},
+    });
+    assert.equal(result.sources.state.reason, reason);
+    assert.equal(result.available, false);
+    assert.equal(result.managerThreadId, null);
+    assert.deepEqual(result.tasks, []);
+    assert.equal(JSON.stringify(result).includes('private'), false);
+  }
+});
+
+test('real execFile timeout remains classified without leaking its command', async () => {
+  const {execFile} = await import('node:child_process');
+  const {promisify} = await import('node:util');
+  const execute = promisify(execFile);
+  const result = await readWorkbenchTeam({teamId:'demo-team', name:'Demo', statePath:'fixture'}, {
+    exportTimeout:50,
+    read:async (_path, options) => {
+      try {await execute(process.execPath, ['-e', 'setInterval(()=>{},1000)'], {timeout:options.exportTimeout, windowsHide:true});}
+      catch (error) {throw new Error('Registry exporter failed: '+error.message, {cause:error});}
+      throw new Error('fixture child must time out');
+    },
+  });
+  assert.equal(result.sources.state.reason, 'timeout');
+  assert.equal(JSON.stringify(result).includes('setInterval'), false);
+  assert.equal(result.managerThreadId, null);
+});
+
+test('overlapping HTTP refreshes share one snapshot and serialize team exports; later refreshes reread', async t => {
+  const x = await fixture(t);
+  const configured = JSON.parse(await readFile(x.manifestPath, 'utf8'));
+  configured.pythonExecutable = 'fixture-python';
+  await writeFile(x.manifestPath, JSON.stringify(configured));
+  let reads=0, active=0, peak=0, entered, release;
+  const firstEntered = new Promise(ok => {entered=ok;});
+  const firstGate = new Promise(ok => {release=ok;});
+  const service = await startTeamWorkbench({manifestPath:x.manifestPath,port:0,read:async (_path, options) => {
+    reads++; active++; peak=Math.max(peak,active);
+    assert.equal(options.exportTimeout,60_000);
+    assert.equal(options.python,'fixture-python');
+    try {
+      if(reads===1){entered(); await firstGate;}
+      await new Promise(ok=>setTimeout(ok,5));
+      return demoState();
+    } finally {active--;}
+  }});
+  t.after(()=>service.close());
+  const headers={Authorization:'Bearer '+new URLSearchParams(new URL(service.url).hash.slice(1)).get('token')};
+  const requests=Array.from({length:6},()=>fetch(service.origin+'/api/workbench',{headers}).then(r=>r.json()));
+  await firstEntered;
+  // All six requests can enter while the first exporter is held, without a real exporter delay.
+  await new Promise(ok=>setTimeout(ok,30));
+  const identity=await fetch(service.origin+'/api/workbench/identity',{headers});
+  assert.equal(identity.status,200);
+  assert.equal(reads,1);
+  release();
+  const snapshots=await Promise.all(requests);
+  assert.equal(reads,3);
+  assert.equal(peak,1);
+  for(const value of snapshots)assert.deepEqual(value,snapshots[0]);
+  assert.equal(snapshots[0].teams[0].available,true);
+  assert.equal(snapshots[0].teams[1].available,false);
+  assert.equal(snapshots[0].teams[2].sources.state.reason,'identity_mismatch');
+  await fetch(service.origin+'/api/workbench',{headers}).then(r=>r.json());
+  assert.equal(reads,6);
+  assert.equal(peak,1);
+});
+
+test('completed snapshots and identity failures are never reused on subsequent refreshes', async t => {
+  const x=await fixture(t);
+  const manifest=JSON.parse(await readFile(x.manifestPath,'utf8'));
+  manifest.teams=manifest.teams.slice(0,1);
+  await writeFile(x.manifestPath,JSON.stringify(manifest));
+  let mode='ready',reads=0;
+  const service=await startTeamWorkbench({manifestPath:x.manifestPath,port:0,read:async()=>{
+    reads++;
+    if(mode==='binding')throw new Error('Registry export binding mismatch');
+    if(mode==='timeout')throw exporterFailure({code:null,killed:true,signal:'SIGTERM'});
+    if(mode==='wrong-team'){const s=demoState();s.team.id='foreign';return s;}
+    return demoState();
+  }});
+  t.after(()=>service.close());
+  const headers={Authorization:'Bearer '+new URLSearchParams(new URL(service.url).hash.slice(1)).get('token')};
+  const get=async()=> (await (await fetch(service.origin+'/api/workbench',{headers})).json()).teams[0];
+  assert.equal((await get()).managerThreadId,'fixture-manager');
+  mode='binding';const binding=await get();assert.equal(binding.sources.state.reason,'source_unavailable');assert.equal(binding.managerThreadId,null);
+  mode='timeout';const timeout=await get();assert.equal(timeout.sources.state.reason,'timeout');assert.equal(timeout.managerThreadId,null);
+  mode='wrong-team';const wrong=await get();assert.equal(wrong.sources.state.reason,'identity_mismatch');assert.equal(wrong.managerThreadId,null);
+  mode='ready';assert.equal((await get()).managerThreadId,'fixture-manager');assert.equal(reads,5);
+});
+
+
+test('verified overview skips report/archive data; details and complete API retain their own projections', async t => {
+  const x=await fixture(t),metricsPath=join(x.dir,'poison-metrics.json');
+  await writeFile(metricsPath,'private invalid report');
+  const manifest=JSON.parse(await readFile(x.manifestPath,'utf8'));
+  manifest.teams=manifest.teams.slice(0,1);manifest.teams[0].metricsReportPath=metricsPath;
+  await writeFile(x.manifestPath,JSON.stringify(manifest));
+  const service=await startTeamWorkbench({manifestPath:x.manifestPath,port:0});t.after(()=>service.close());
+  const headers={Authorization:'Bearer '+new URLSearchParams(new URL(service.url).hash.slice(1)).get('token')};
+  const get=async path=>(await(await fetch(service.origin+path,{headers})).json()).teams[0];
+  const overview=await get('/api/workbench/overview?teamId=demo-team');
+  assert.equal(overview.available,true);assert.equal(overview.projection,'overview');
+  assert.equal(overview.managerThreadId,'fixture-manager');assert.equal(overview.rounds.open[0].counts.total,4);
+  assert.equal(overview.metrics,null);assert.equal(overview.sources.metrics.status,'not_loaded');
+  assert.equal(overview.sources.timeline.status,'not_loaded');assert.ok(overview.tasks.every(t=>t.events.length===0));
+  const tasks=await get('/api/workbench/details?teamId=demo-team&view=tasks');
+  assert.ok(tasks.tasks[0].events.length>0);assert.equal(tasks.sources.metrics.status,'not_loaded');
+  const metrics=await get('/api/workbench/details?teamId=demo-team&view=metrics');
+  assert.equal(metrics.sources.metrics.status,'unavailable');assert.equal(metrics.sources.timeline.status,'not_loaded');
+  const full=await get('/api/workbench');assert.equal(full.projection,'full');assert.ok(full.tasks[0].events.length>0);
+  assert.equal(JSON.stringify(overview).includes(metricsPath),false);
+});
+
+test('new scoped routes enforce authentication, exact team, query schema before any read',async t=>{
+  const x=await fixture(t);let reads=0;const service=await startTeamWorkbench({manifestPath:x.manifestPath,port:0,read:async()=>{reads++;return demoState();}});t.after(()=>service.close());
+  const headers={Authorization:'Bearer '+new URLSearchParams(new URL(service.url).hash.slice(1)).get('token')};
+  assert.equal((await fetch(service.origin+'/api/workbench/overview?teamId=demo-team')).status,401);
+  for(const [query,status] of [['/overview',400],['/overview?teamId=',400],['/overview?teamId=missing',404],['/overview?teamId=demo-team&teamId=other',400],['/overview?teamId=demo-team&view=metrics',400],['/details?teamId=demo-team',400],['/details?teamId=demo-team&view=unknown',400]])assert.equal((await fetch(service.origin+'/api/workbench'+query,{headers})).status,status);
+  assert.equal(reads,0);
+});
+
+test('first verified business overview is returned while another team is still waiting',async t=>{
+  const x=await fixture(t),manifest=JSON.parse(await readFile(x.manifestPath,'utf8'));
+  manifest.teams=[manifest.teams[0],{teamId:'second-team',name:'Second',statePath:'second.json'}];
+  await writeFile(x.manifestPath,JSON.stringify(manifest));
+  let releaseSecond,enteredSecond;const gate=new Promise(ok=>releaseSecond=ok),entered=new Promise(ok=>enteredSecond=ok);
+  const service=await startTeamWorkbench({manifestPath:x.manifestPath,port:0,read:async path=>{
+    const state=demoState();if(path.endsWith('second.json')){enteredSecond();await gate;state.team.id='second-team';}return state;
+  }});t.after(()=>service.close());t.after(()=>releaseSecond());
+  const headers={Authorization:'Bearer '+new URLSearchParams(new URL(service.url).hash.slice(1)).get('token')};
+  const first=fetch(service.origin+'/api/workbench/overview?teamId=demo-team',{headers}).then(r=>r.json());
+  const second=fetch(service.origin+'/api/workbench/overview?teamId=second-team',{headers}).then(r=>r.json());
+  await entered;const early=await first;
+  assert.equal(early.teams[0].available,true);assert.equal(early.teams[0].rounds.open[0].title,'离线演示轮次');
+  releaseSecond();assert.equal((await second).teams[0].available,true);
+});
+
+test('overview and demanded details share equivalent active identity reads without retaining successful identities',async t=>{
+  const x=await fixture(t);let reads=0,release,entered;const gate=new Promise(ok=>release=ok),started=new Promise(ok=>entered=ok);
+  const service=await startTeamWorkbench({manifestPath:x.manifestPath,port:0,read:async()=>{reads++;if(reads===1){entered();await gate;}return demoState();}});t.after(()=>service.close());
+  const headers={Authorization:'Bearer '+new URLSearchParams(new URL(service.url).hash.slice(1)).get('token')};
+  const a=fetch(service.origin+'/api/workbench/overview?teamId=demo-team',{headers}).then(r=>r.json());await started;
+  const b=fetch(service.origin+'/api/workbench/details?teamId=demo-team&view=tasks',{headers}).then(r=>r.json());
+  await new Promise(ok=>setTimeout(ok,30));release();const results=await Promise.all([a,b]);assert.equal(reads,1);
+  assert.equal(results[0].teams[0].projection,'overview');assert.ok(results[1].teams[0].tasks[0].events.length);
+  await fetch(service.origin+'/api/workbench/overview?teamId=demo-team',{headers}).then(r=>r.json());assert.equal(reads,2);
+});

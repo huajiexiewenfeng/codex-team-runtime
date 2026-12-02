@@ -1,6 +1,7 @@
 import { resolve, dirname } from 'node:path';
 import { readState } from './store.mjs';
-import { snapshot } from './runtime.mjs';
+import { snapshot, validate } from './runtime.mjs';
+import { taskProgress } from './progress-summary.mjs';
 import { readTimelineJson, loadDashboardTimelineReport } from './dashboard-timeline.mjs';
 import { readTimelineIndex } from './dashboard-timeline-index.mjs';
 import {
@@ -9,6 +10,31 @@ import {
   assertWorkbenchReportPaths,
 } from './team-workbench-report.mjs';
 import { renderDailyMetrics } from './metrics-daily-export.mjs';
+
+// This budget belongs only to the read-only workbench, not business runtime calls.
+export const WORKBENCH_EXPORT_TIMEOUT_MS = 60_000;
+
+function stateFailureReason(error) {
+  let current = error;
+  for (let depth = 0; current && depth < 8; depth++, current = current.cause) {
+    // Only the known exporter wrapper establishes that the child timeout came
+    // from Registry export. File/network timeouts are not exporter timeouts.
+    if (
+      typeof current.message === 'string' &&
+      current.message.startsWith('Registry exporter failed:')
+    ) {
+      const child = current.cause;
+      if (child?.code === 'ETIMEDOUT') return 'timeout';
+      // This execFile call has no AbortSignal. Its timeout terminates with
+      // killed + SIGTERM + null code; buffer/exit/foreign-signal failures do not.
+      if (child?.killed === true && child.signal === 'SIGTERM' && child.code === null)
+        return 'timeout';
+    }
+    if (current.code === 'WORKBENCH_IDENTITY_MISMATCH') return 'identity_mismatch';
+    if (current.code === 'ENOENT') return 'missing';
+  }
+  return 'source_unavailable';
+}
 
 const validId = (x) => typeof x === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(x);
 const pathValue = (x) => typeof x === 'string' && x.trim() && !x.includes('\0');
@@ -205,11 +231,30 @@ async function timeline(path, state, taskId) {
     stale: !!r.businessTimeline && r.businessTimeline.sourceVersion !== state.version,
   };
 }
+function projectCurrentBlocker(blocker) {
+  if (!blocker) return undefined;
+  return {
+    needsUser: ['user', 'operator', 'human', '用户', '人工'].includes(blocker.who?.toLowerCase()),
+    summary: safeText(blocker.reason ?? blocker.needs ?? 'unknown'),
+  };
+}
 export async function readWorkbenchTeam(
   config,
-  { now = Date.now, read = readState, pythonExecutable } = {},
+  {
+    now = Date.now,
+    read = readState,
+    pythonExecutable,
+    exportTimeout = WORKBENCH_EXPORT_TIMEOUT_MS,
+    projection = 'full',
+  } = {},
 ) {
+  if (!['full', 'overview', 'metrics', 'tasks', 'timeline'].includes(projection))
+    throw Error('Invalid workbench projection');
+  const detailedTasks = ['full', 'tasks', 'timeline'].includes(projection);
+  const withMetrics = ['full', 'metrics'].includes(projection);
+  const withTimeline = ['full', 'timeline'].includes(projection);
   const empty = {
+    projection,
     id: config.teamId,
     name: config.name,
     managerThreadId: null,
@@ -234,60 +279,106 @@ export async function readWorkbenchTeam(
   };
   let state, view;
   try {
-    state = await read(config.statePath, pythonExecutable ? { python: pythonExecutable } : {});
-    if (state.team.id !== config.teamId) throw Error('Wrong team');
-    view = snapshot(state, new Date(now()).toISOString());
-  } catch {
-    return empty;
+    state = await read(config.statePath, {
+      ...(pythonExecutable ? { python: pythonExecutable } : {}),
+      exportTimeout,
+    });
+    if (state.team.id !== config.teamId)
+      throw Object.assign(Error('Wrong team'), { code: 'WORKBENCH_IDENTITY_MISMATCH' });
+    if (detailedTasks) view = snapshot(state, new Date(now()).toISOString());
+    else {
+      validate(state);
+      if (Date.parse(state.updatedAt) > now()) throw Error('State is in the future');
+    }
+  } catch (error) {
+    return {
+      ...empty,
+      sources: {
+        ...empty.sources,
+        state: {
+          status: 'unavailable',
+          reason: stateFailureReason(error),
+        },
+      },
+    };
   }
+  const verifiedAt = new Date(now()).toISOString();
   let report = null,
     index = new Map(),
-    metricsStatus = config.metricsReportPath ? 'unavailable' : 'not_configured',
-    timelineStatus = config.timelineIndexPath ? 'unavailable' : 'not_configured';
-  try {
-    report = await metrics(config.metricsReportPath, state);
-    if (report) metricsStatus = 'ready';
-  } catch {}
-  try {
-    index = await readTimelineIndex(config.timelineIndexPath, state.team.id);
-    if (config.timelineIndexPath) timelineStatus = 'ready';
-  } catch {}
+    metricsStatus = withMetrics
+      ? config.metricsReportPath
+        ? 'unavailable'
+        : 'not_configured'
+      : 'not_loaded',
+    timelineStatus = withTimeline
+      ? config.timelineIndexPath
+        ? 'unavailable'
+        : 'not_configured'
+      : 'not_loaded';
+  if (withMetrics)
+    try {
+      report = await metrics(config.metricsReportPath, state);
+      if (report) metricsStatus = 'ready';
+    } catch {}
+  if (withTimeline)
+    try {
+      index = await readTimelineIndex(config.timelineIndexPath, state.team.id);
+      if (config.timelineIndexPath) timelineStatus = 'ready';
+    } catch {}
   const managerReport = await readWorkbenchManagerReport(config.managerReportPath, state, {
     clean: safeText,
     now,
   });
-  const tasks = await Promise.all(
-    view.tasks.map(async (t) => {
-      const events = view.events.filter((e) => e.taskId === t.id && e.roundId === t.roundId);
-      const result = {
-        id: t.id,
-        title: safeText(t.title),
-        status: t.status,
-        updatedAt: events.at(-1)?.at ?? t.stages.at(-1)?.startedAt ?? state.updatedAt,
-        roundId: t.roundId,
-        events: events.map((e) => ({ type: e.type, at: e.at })),
-      };
-      const b = t.progressSummary.blocker;
-      if (b)
-        result.blocker = {
-          needsUser: ['user', 'operator', 'human', '用户', '人工'].includes(b.who?.toLowerCase()),
-          summary: safeText(b.reason ?? b.needs ?? 'unknown'),
+  const latestEventAt = new Map();
+  for (const event of state.events) if (event.taskId) latestEventAt.set(event.taskId, event.at);
+  const tasks = detailedTasks
+    ? await Promise.all(
+        view.tasks.map(async (t) => {
+          const events = view.events.filter((e) => e.taskId === t.id && e.roundId === t.roundId);
+          const result = {
+            id: t.id,
+            title: safeText(t.title),
+            status: t.status,
+            updatedAt: events.at(-1)?.at ?? t.stages.at(-1)?.startedAt ?? state.updatedAt,
+            roundId: t.roundId,
+            events: events.map((e) => ({ type: e.type, at: e.at })),
+          };
+          const blocker = projectCurrentBlocker(t.progressSummary.blocker);
+          if (blocker) result.blocker = blocker;
+          if (index.has(t.id))
+            try {
+              result.timeline = await timeline(index.get(t.id), state, t.id);
+            } catch {
+              result.timeline = { status: 'unavailable' };
+            }
+          return result;
+        }),
+      )
+    : state.tasks.map((task) => {
+        const blocker = projectCurrentBlocker(taskProgress(state, task).blocker);
+        return {
+          id: task.id,
+          title: safeText(task.title),
+          status: task.status,
+          roundId: task.roundId,
+          updatedAt: latestEventAt.get(task.id) ?? task.stages.at(-1)?.startedAt ?? state.updatedAt,
+          events: [],
+          ...(blocker ? { blocker } : {}),
         };
-      if (index.has(t.id))
-        try {
-          result.timeline = await timeline(index.get(t.id), state, t.id);
-        } catch {
-          result.timeline = { status: 'unavailable' };
-        }
-      return result;
-    }),
-  );
+      });
   const manager = state.members.find(
-    (m) => m.role === 'Manager' && m.lifecycle === 'active' && m.binding.status === 'bound',
+    (m) =>
+      m.role === 'Manager' &&
+      m.lifecycle === 'active' &&
+      m.binding.status === 'bound' &&
+      (state.schemaVersion !== 2 || state.registry.readyMemberIds.includes(m.id)),
   );
   return {
     ...empty,
     available: true,
+    verifiedAt,
+    sourceVersion: state.version,
+    registryRevision: state.registry?.teamRevision ?? null,
     managerThreadId: validId(manager?.binding.threadId) ? manager.binding.threadId : null,
     updatedAt: state.updatedAt,
     tasks,
@@ -313,12 +404,16 @@ export async function readWorkbenchTeam(
   };
 }
 export async function readTeamWorkbench(manifest, options = {}) {
-  return {
-    asOf: new Date((options.now ?? Date.now)()).toISOString(),
-    teams: await Promise.all(
-      manifest.teams.map((t) =>
-        readWorkbenchTeam(t, { ...options, pythonExecutable: manifest.pythonExecutable }),
-      ),
-    ),
-  };
+  // Registry exporters contend on local resources. Read teams serially; a
+  // failure remains isolated and cannot prevent the next team from loading.
+  const teams = [];
+  for (const team of manifest.teams) {
+    teams.push(
+      await readWorkbenchTeam(team, {
+        ...options,
+        pythonExecutable: manifest.pythonExecutable,
+      }),
+    );
+  }
+  return { asOf: new Date((options.now ?? Date.now)()).toISOString(), teams };
 }

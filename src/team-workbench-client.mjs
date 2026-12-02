@@ -232,13 +232,13 @@ export function renderDetail(task) {
   if (!task) return empty("选择任务查看详情");
   const events = timelineRows([task]);
   return (
-    '<div class="detail"><p class="note">任务详情 · ' +
+    '<div class="detail"><div class="detail-banner"><p class="detail-top">任务详情 · ' +
     esc(task.teamName) +
     "</p><h3>" +
     esc(task.title) +
     '</h3><span class="badge">' +
     esc(STATUSES[task.status] || task.status || "未知状态") +
-    '</span><p class="note">最近更新 ' +
+    '</span></div><div class="detail-inner"><p class="note">最近更新 ' +
     esc(formatTime(task.updatedAt)) +
     "</p>" +
     managerLink(task.managerThreadId) +
@@ -291,7 +291,7 @@ export function renderDetail(task) {
         ) +
         "</p>"
       : "") +
-    "</div>"
+    "</div></div>"
   );
 }
 export function renderExecutionDetails(data, scope, state) {
@@ -364,6 +364,56 @@ function pager(page, attribute = "page") {
   );
 }
 
+function availabilityNotice(teams) {
+  const total = teams.length;
+  if (total === 0) return "尚未配置团队。";
+  const available = teams.filter((team) => team.available === true).length;
+  const timeouts = teams.filter(
+    (team) =>
+      team.available !== true && team.sources?.state?.reason === "timeout",
+  ).length;
+  const summary =
+    available === 0
+      ? "全部 " + total + " 个团队数据不可用；当前无法确认团队进展。"
+      : available === total
+        ? "已读取快照 · " + available + "/" + total + " 个团队可用。"
+        : available +
+          "/" +
+          total +
+          " 个团队可用；" +
+          (total - available) +
+          " 个团队数据不可用。";
+  return (
+    summary + (timeouts ? " 登记读取超时（" + timeouts + " 个团队）。" : "")
+  );
+}
+
+function bindNoticePresentation(doc) {
+  const notice = doc.getElementById("notice");
+  const toolbar = doc.getElementById("toolbar");
+  const update = () => {
+    const text = String(notice?.textContent ?? "");
+    const tone =
+      /不可用|超时|失败|未授权|未确认|无法确认|没有可用|尚未配置|格式无效|未提供|保留上次/.test(
+        text,
+      )
+        ? "warning"
+        : "normal";
+    notice?.setAttribute("data-tone", tone);
+    notice?.setAttribute("title", text);
+    toolbar?.setAttribute("data-notice-tone", tone);
+  };
+  update();
+  const Observer = doc.defaultView?.MutationObserver;
+  const observer = Observer && notice ? new Observer(update) : null;
+  observer?.observe(notice, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
+  return { update, destroy: () => observer?.disconnect() };
+}
+
 export function createWorkbench({
   document: doc,
   location,
@@ -374,6 +424,7 @@ export function createWorkbench({
   const state = {
     view: "overview",
     executionDetails: false,
+    overviewSelection: "",
     dateMode: "common",
     from: "",
     to: "",
@@ -395,32 +446,66 @@ export function createWorkbench({
     refreshing = false,
     paused = false;
   const el = (id) => doc.getElementById(id);
+  const noticePresentation = bindNoticePresentation(doc);
   const headers = () => (token ? { Authorization: "Bearer " + token } : {});
-  async function read(url) {
+  async function read(url, observeResponse) {
     const response = await fetcher(url, {
       headers: headers(),
       cache: "no-store",
       credentials: "omit",
     });
-    if (!response.ok)
-      throw new Error(
+    if (!response.ok) {
+      const error = new Error(
         response.status === 401 || response.status === 403
           ? "访问未授权，请使用带有有效 token 的入口链接。"
           : "读取失败（HTTP " + response.status + "）",
       );
+      error.status = response.status;
+      if (response.status === 404) {
+        let reason;
+        try { reason = await response.json?.(); } catch { /* An old host may return an empty 404. */ }
+        error.unsupportedRoute = !reason?.error || reason.error === 'not_found';
+      }
+      throw error;
+    }
+    observeResponse?.(response);
     return response.json();
   }
+  let renderedScope = '';
   function render() {
+    const scopeKey = JSON.stringify([state.view, state.teamId, state.executionDetails]);
+    const previousList = scopeKey === renderedScope ? doc.querySelector?.('.team-goals') : null;
+    const listTop = previousList?.scrollTop;
+    renderedScope = scopeKey;
+    const active = doc.activeElement;
+    const focusData = active?.dataset ? Object.entries(active.dataset) : [];
+    const focusFold =
+      active?.tagName === "SUMMARY"
+        ? active.parentElement?.dataset.foldKey
+        : null;
+    const foldStates = new Map(
+      Array.from(doc.querySelectorAll?.("details[data-fold-key]") ?? []).map(
+        (node) => [node.dataset.foldKey, node.open],
+      ),
+    );
     el("views").innerHTML = Object.entries(VIEWS)
-      .map(([id, label]) =>
-        button(
-          label,
-          'data-view="' +
-            id +
-            '" aria-current="' +
-            (id === state.view ? "page" : "false") +
-            '"',
-        ),
+      .map(
+        ([id, label]) =>
+          '<button type="button" data-view="' +
+          id +
+          '" aria-current="' +
+          (id === state.view ? "page" : "false") +
+          '"><span class="di ' +
+          {
+            overview: "ic-list",
+            timeline: "ic-history",
+            tokens: "ic-chart",
+            mcp: "ic-fork",
+            watchdog: "ic-clock",
+          }[id] +
+          '" aria-hidden="true"></span><span>' +
+          esc(label) +
+          "</span></button>",
       )
       .join("");
     el("teams").innerHTML =
@@ -440,7 +525,7 @@ export function createWorkbench({
                 esc(t.id) +
                 '"',
             ) +
-            (managerUrl(t.managerThreadId)
+            (!loadingWithoutSnapshot(t) && managerUrl(t.managerThreadId)
               ? '<a class="shortcut" aria-label="打开 ' +
                 esc(t.name || t.id) +
                 ' Manager" href="' +
@@ -477,98 +562,289 @@ export function createWorkbench({
     el("date").value = state.date;
     el("all-dates")?.classList.toggle("active", state.dateMode === "all");
     el("stamp").textContent = "数据截至 " + formatTime(state.data.asOf);
+    noticePresentation.update();
     el("content").innerHTML =
-      state.view === "overview"
-        ? renderOverview(state.data, state, state)
+      state.detailsPending && state.view !== "watchdog" && (state.view !== "overview" || state.executionDetails)
+        ? empty("正在验证并读取所选详细数据，尚未返回的数据数量未知…")
+        : state.view === "overview"
+        ? renderOverview(state.data, state, state, (selection) => {
+            state.overviewSelection = JSON.stringify(selection);
+          })
         : state.view === "timeline"
           ? renderTimeline(state.data, state, state)
           : state.view === "watchdog"
             ? renderWatchdog(state.watchdog, state, state)
             : renderMetrics(state.data, state, state, state.view);
+    for (const node of doc.querySelectorAll?.("details[data-fold-key]") ?? []) {
+      if (foldStates.has(node.dataset.foldKey))
+        node.open = foldStates.get(node.dataset.foldKey);
+    }
+    if (listTop > 0) {
+      const list = doc.querySelector?.('.team-goals');
+      if (list) list.scrollTop = listTop;
+    }
+    if (active?.isConnected === false && (focusData.length || focusFold)) {
+      const replacement = Array.from(
+        doc.querySelectorAll?.("button,a,summary") ?? [],
+      ).find((node) =>
+        focusFold
+          ? node.tagName === "SUMMARY" &&
+            node.parentElement?.dataset.foldKey === focusFold
+          : focusData.every(([key, value]) => node.dataset[key] === value),
+      );
+      replacement?.focus({ preventScroll: true });
+    }
+  }
+  let progressive = false;
+  let shardSupport = null;
+  let projectionEpoch = 0;
+  let fullFallback = null;
+  let detailsVersion = 0;
+  const detailRequests = new Map();
+  const acceptedRequests = new Map();
+  let requestSequence = 0;
+  const projectionForView = () => state.view === "tokens" || state.view === "mcp"
+    ? "metrics" : state.view === "timeline" ? "timeline"
+      : state.executionDetails ? "tasks" : "overview";
+  const loadingTeam = (id) => ({
+    id, name:id, available:null, loading:true, refreshing:true, currentVerified:false, managerThreadId:null,
+    tasks:[], metrics:null, rounds:{open:[],recentClosed:[]},
+    managerReport:{status:"loading",goals:[]},
+    sources:{state:{status:"loading"},metrics:{status:"not_loaded"},timeline:{status:"not_loaded"}},
+    loadedViews:[],
+  });
+  function updateCommonRange() {
+    if (state.dateMode !== "common") return;
+    const range=commonCompletedRange(state.data,state.teamId);
+    state.from=range?.from ?? "";
+    state.to=range?.to ?? "";
+    state.date="";
+  }
+  function mergeTeam(team, projection, sequence) {
+    if (sequence < (acceptedRequests.get(team.id) ?? 0)) return;
+    acceptedRequests.set(team.id,sequence);
+    const index=state.data.teams.findIndex(t=>t.id===team.id);
+    if(index<0)return;
+    const prior=state.data.teams[index];
+    const same=prior.loadedGeneration===refreshVersion && prior.available===true && team.available===true &&
+      prior.sourceVersion===team.sourceVersion && prior.registryRevision===team.registryRevision &&
+      prior.managerThreadId===team.managerThreadId;
+    const loaded=new Set(same?prior.loadedViews:[]);
+    loaded.add(projection);
+    if(projection==="timeline")loaded.add("tasks");
+    let next={...team,loading:false,refreshing:false,currentVerified:team.available===true,loadedGeneration:refreshVersion,loadedViews:team.available===true?[...loaded]:[]};
+    if(same){
+      if(projection!=="metrics")next.metrics=prior.metrics;
+      if(["overview","metrics"].includes(projection)&&prior.loadedViews.some(v=>["tasks","timeline"].includes(v)))next.tasks=prior.tasks;
+      next.sources={...team.sources,
+        metrics:projection==="metrics"?team.sources.metrics:prior.sources.metrics,
+        timeline:projection==="timeline"?team.sources.timeline:prior.sources.timeline};
+    }
+    if(next.available!==true)next.managerThreadId=null;
+    state.data.teams[index]=next;
+    if(projection==="metrics"){dateInitialized=true;updateCommonRange();}
+  }
+  function loadProjection(teamId, projection, version) {
+    const key=JSON.stringify([version,teamId,projection]);
+    if(detailRequests.has(key))return detailRequests.get(key);
+    const sequence=++requestSequence,epoch=projectionEpoch;
+    const query=new URLSearchParams({teamId});
+    if(projection!=="overview")query.set("view",projection);
+    const url=(projection==="overview"?"/api/workbench/overview?":"/api/workbench/details?")+query;
+    const pending=(async()=>{
+      try{
+        const result=await read(url);
+        if(version!==refreshVersion||epoch!==projectionEpoch)return;
+        if(!Array.isArray(result.teams)||result.teams.length!==1||result.teams[0].id!==teamId)
+          throw new Error("团队投影范围不匹配");
+        mergeTeam(result.teams[0],projection,sequence);
+        state.data.asOf=result.asOf;
+      }catch(error){
+        if(version!==refreshVersion||epoch!==projectionEpoch)return;
+        if(error.unsupportedRoute)throw error;
+        mergeTeam({...loadingTeam(teamId),loading:false,available:false,readError:[401,403].includes(error.status)?"authorization":"unavailable",
+          sources:{state:{status:"unavailable"},metrics:{status:"unknown"},timeline:{status:"unknown"}}},projection,sequence);
+        showNotice(error.message,"warning");
+      }
+      if(version===refreshVersion)render();
+    })().finally(()=>detailRequests.delete(key));
+    detailRequests.set(key,pending);
+    return pending;
+  }
+  async function ensureDetails() {
+    if(!progressive||state.view==="watchdog")return;
+    const projection=projectionForView();
+    if(projection==="overview"){state.detailsPending=false;return;}
+    const version=refreshVersion,detailVersion=++detailsVersion;
+    const selected=state.data.teams.filter(t=>!state.teamId||t.id===state.teamId);
+    const pending=selected.filter(t=>t.available===true&&(t.loadedGeneration!==version||!t.loadedViews?.includes(projection)));
+    const visible=selected.some(t=>t.available===true&&t.loadedViews?.includes(projection));
+    state.detailsPending=!visible&&(selected.some(t=>t.loading)||pending.length>0);
+    render();
+    try {await Promise.all(pending.map(t=>loadProjection(t.id,projection,version)));}
+    catch(error){if(error.unsupportedRoute&&version===refreshVersion)await loadFull(version);else throw error;}
+    if(version!==refreshVersion||detailVersion!==detailsVersion||projection!==projectionForView())return;
+    state.detailsPending=state.data.teams.some(t=>(!state.teamId||t.id===state.teamId)&&t.loading);
+    reportNotice();
+    render();
+  }
+  function showNotice(text,tone="normal") {
+    el("notice").textContent=text;
+    el("notice").setAttribute?.("data-tone",tone);
+  }
+  function reportNotice() {
+    if(!state.data.teams.length){showNotice(availabilityNotice([]),"warning");return;}
+    if(state.data.teams.some(t=>t.readError==="authorization")){showNotice("访问未授权，请使用带有效凭证的入口。","warning");return;}
+    const failed=state.data.teams.some(t=>t.available===false);
+    if (state.data.teams.some(t=>t.loading || t.refreshing)) {
+      const ready = state.data.teams.filter(t=>t.currentVerified === true).length;
+      showNotice("正在读取 · "+ready+"/"+state.data.teams.length+" 个团队已就绪", failed ? "warning" : "normal");
+      return;
+    }
+    showNotice(failed?availabilityNotice(state.data.teams):"已更新 · "+state.data.teams.length+" 个团队可用",failed?"warning":"normal");
+  }
+  async function loadFull(version, existing=null) {
+    if(fullFallback?.version===version)return fullFallback.promise;
+    progressive=false;shardSupport=false;++projectionEpoch;
+    const promise=(async()=>{
+      const data=existing??await read("/api/workbench");
+      if(version!==refreshVersion)return;
+      if(!Array.isArray(data.teams))throw new Error("快照格式无效：未提供团队列表");
+      state.data={...data,loading:false,refreshing:false,teams:data.teams.map(t=>({...t,loading:false,refreshing:false,currentVerified:t.available===true,loadedGeneration:version,loadedViews:["overview","metrics","tasks","timeline"]}))};
+      state.detailsPending=false;
+      if(!dateInitialized||state.dateMode==="common"){updateCommonRange();dateInitialized=true;}
+      if(state.teamId&&!data.teams.some(t=>t.id===state.teamId)){state.teamId="";state.taskId="";}
+      render();
+    })();
+    fullFallback={version,promise};
+    return promise;
   }
   async function watchdog() {
-    const version = ++watchVersion;
-    state.watchdog = null;
+    const version=++watchVersion,generation=refreshVersion;
+    state.watchdog=null;
     render();
     try {
-      const query = new URLSearchParams();
-      if (state.teamId) query.set("teamId", state.teamId);
-      if (state.taskId) query.set("taskId", state.taskId);
-      const data = await read("/api/workbench/watchdog?" + query);
-      if (version !== watchVersion) return;
-      state.watchdog = data;
+      const query=new URLSearchParams();
+      if(state.teamId)query.set("teamId",state.teamId);
+      if(state.taskId)query.set("taskId",state.taskId);
+      const data=await read("/api/workbench/watchdog?"+query);
+      if(version!==watchVersion||generation!==refreshVersion||state.view!=="watchdog")return;
+      state.watchdog=data;
       render();
-    } catch (error) {
-      if (version !== watchVersion) return;
-      state.watchdog = { message: error.message };
+    }catch(error){
+      if(version!==watchVersion||generation!==refreshVersion||state.view!=="watchdog")return;
+      state.watchdog={message:error.message};
       render();
     }
   }
   async function refresh() {
-    if (refreshing) return;
-    refreshing = true;
-    const version = ++refreshVersion;
-    el("refresh").disabled = true;
-    el("notice").textContent = "正在刷新只读快照…";
-    try {
-      const data = await read("/api/workbench");
-      if (version !== refreshVersion) return;
-      if (!Array.isArray(data.teams))
-        throw new Error("快照格式无效：未提供团队列表");
-      state.data = data;
-      if (dateInitialized && state.dateMode === "common") {
-        const r = commonCompletedRange(data, state.teamId);
-        state.from = r?.from ?? "";
-        state.to = r?.to ?? "";
+    if(refreshing)return;
+    refreshing=true;
+    const refreshHadFocus=doc.activeElement===el("refresh");
+    const version=++refreshVersion;
+    ++watchVersion;++detailsVersion;++projectionEpoch;
+    fullFallback=null;acceptedRequests.clear();
+    el("refresh").disabled=true;
+    const hadVisible=state.data.teams.some(t=>t.available===true);
+    showNotice(hadVisible?"正在刷新，显示上次核验内容与时间…":"正在读取团队概览…");
+    state.data={...state.data,refreshing:true,teams:state.data.teams.map(t=>({...t,refreshing:true,currentVerified:false}))};
+    state.detailsPending=false;
+    render();
+    try{
+      if(shardSupport===false)await loadFull(version);
+      else {
+        let identity=null;
+        try {
+          identity = await read('/api/workbench/identity', response => {
+            if (response.headers?.get?.('X-Workbench-Projections') === 'per-team-v1') shardSupport = true;
+          });
+        } catch (error) {
+          if (!error.unsupportedRoute) throw error;
+        }
+        if(version!==refreshVersion)return;
+        const ids=identity?.teamIds;
+        const supported=identity?.schemaVersion===1&&Array.isArray(ids)&&ids.length>0&&ids.length<=100&&
+          ids.every(id=>typeof id==="string"&&/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(id))&&new Set(ids).size===ids.length;
+        if (!supported && identity !== null && !Array.isArray(identity?.teams)) throw new Error("团队身份清单格式无效");
+        if(!supported)await loadFull(version,Array.isArray(identity?.teams)?identity:null);
+        else {
+          progressive=true;
+          const prior=new Map(state.data.teams.map(t=>[t.id,t]));
+          if(state.data.teams.some(t=>!ids.includes(t.id)))state.watchdog=null;
+          state.data={...state.data,loading:true,refreshing:true,teams:ids.map(id=>prior.get(id)?.available===true
+            ? {...prior.get(id),refreshing:true,currentVerified:false}:loadingTeam(id))};
+          if(state.teamId&&!ids.includes(state.teamId)){state.teamId="";state.taskId="";}
+          render();
+          const projection=projectionForView();
+          let completed=0;
+          const loadOne=async id=>{
+            await loadProjection(id,projection,version);
+            if(version!==refreshVersion)return;
+            completed++;
+            state.data.loading=state.data.teams.some(t=>t.loading);
+            state.data.refreshing=state.data.teams.some(t=>t.refreshing);
+            if(completed<ids.length)showNotice((state.data.teams.some(t=>t.available===false)?"部分团队读取失败，仍在等待其余团队…":"正在读取团队概览…")+"（返回 "+completed+"/"+ids.length+"）",
+              state.data.teams.some(t=>t.available===false)?"warning":"normal");
+            else reportNotice();
+            render();
+          };
+          try {
+            // identity existed before scoped endpoints. Probe only one shard;
+            // exactly a 404 falls back once, never an authorization failure.
+            const ordered = state.teamId && ids.includes(state.teamId)
+              ? [state.teamId, ...ids.filter(id => id !== state.teamId)] : ids;
+            if (shardSupport === true) {
+              await Promise.all(ordered.map(loadOne));
+            } else {
+              await loadOne(ordered[0]);
+              shardSupport = true;
+              await Promise.all(ordered.slice(1).map(loadOne));
+            }
+          }catch(error){
+            if(!error.unsupportedRoute)throw error;
+            await loadFull(version);
+          }
+          if(version!==refreshVersion)return;
+          state.data.loading=false;state.data.refreshing=false;
+          if(progressive)await ensureDetails();
+        }
       }
-      if (!dateInitialized) {
-        const range = commonCompletedRange(data, state.teamId);
-        state.from = range?.from ?? "";
-        state.to = range?.to ?? "";
-        state.date = "";
-        dateInitialized = true;
+      if(version!==refreshVersion)return;
+      reportNotice();render();
+      if(state.view==="watchdog")await watchdog();
+    }catch(error){
+      if(version!==refreshVersion)return;
+      state.data={...state.data,loading:false,refreshing:false,
+        teams:state.data.teams.map(t=>({...loadingTeam(t.id),name:t.name,loading:false,refreshing:false,available:false,currentVerified:false,sources:{state:{status:"unavailable"},metrics:{status:"unknown"},timeline:{status:"unknown"}}}))};
+      state.detailsPending=false;state.watchdog=null;render();
+      showNotice(error.message+" 当前没有可用的团队快照。","warning");
+    }finally{
+      refreshing=false;
+      if(version===refreshVersion){
+        el("refresh").disabled=false;
+        if(refreshHadFocus&&(!doc.activeElement||doc.activeElement===doc.body))el("refresh").focus?.({preventScroll:true});
       }
-      if (state.teamId && !data.teams.some((t) => t.id === state.teamId)) {
-        state.teamId = "";
-        state.taskId = "";
-      }
-      if (
-        state.taskId &&
-        !scopedTasks(data, { teamId: state.teamId }).some(
-          (t) => t.id === state.taskId,
-        )
-      )
-        state.taskId = "";
-      el("notice").textContent = data.teams.some((t) => t.available === false)
-        ? "部分团队数据不可用；当前仍展示其余团队的只读快照。"
-        : "已读取快照 · " + data.teams.length + " 个团队";
-      render();
-      if (state.view === "watchdog") await watchdog();
-    } catch (error) {
-      if (version !== refreshVersion) return;
-      el("notice").textContent = error.message + " 保留上次成功读取的快照。";
-    } finally {
-      refreshing = false;
-      if (version === refreshVersion) el("refresh").disabled = false;
     }
   }
   function changed() {
-    if (state.dateMode === "common") {
-      const r = commonCompletedRange(state.data, state.teamId);
-      state.from = r?.from ?? "";
-      state.to = r?.to ?? "";
-      state.date = "";
-    }
-    state.page = 1;
-    state.spanPage = 1;
+    if(state.dateMode==="common")updateCommonRange();
+    state.page=1;
+    state.spanPage=1;
+    ++detailsVersion;
+    if(state.view!=="watchdog")++watchVersion;
+    state.detailsPending=progressive&&projectionForView()!=="overview"&&state.view!=="watchdog";
     render();
-    if (state.view === "watchdog") void watchdog();
+    if(state.view==="watchdog")void watchdog();
+    else void ensureDetails();
   }
   doc.addEventListener("click", (event) => {
     const b = event.target.closest("button");
     if (!b || b.disabled) return;
     const d = b.dataset;
-    if (d.executionTeam !== undefined) {
+    if (d.overviewSelect !== undefined) {
+      state.overviewSelection = d.overviewSelect;
+      render();
+    } else if (d.executionTeam !== undefined) {
       state.teamId = d.executionTeam;
       state.taskId = "";
       state.executionDetails = true;
@@ -678,8 +954,13 @@ export function createWorkbench({
     state,
     refresh,
     render,
+    loadDetails: ensureDetails,
     destroy() {
+      ++refreshVersion;
+      ++watchVersion;
+      ++detailsVersion;
       if (timer) globalThis.clearInterval(timer);
+      noticePresentation.destroy();
     },
   };
 }
@@ -1205,23 +1486,35 @@ export function goalProgress(goal) {
     percentage: valid ? Math.round((accepted / denominator) * 100) : null,
   };
 }
-function goalCard(goal) {
+function goalCard(goal, { showHeading = true } = {}) {
   const p = goalProgress(goal);
   return (
-    '<article class="goal"><div class="goal-top"><h3>' +
-    esc(goal.title ?? goal.originalGoal ?? "未命名用户目标") +
-    '</h3><span class="badge">' +
-    esc(STATUSES[goal.status] ?? goal.status ?? "状态未知") +
-    '</span></div><p class="note report-time">汇报于 ' +
+    '<article class="goal">' +
+    (showHeading
+      ? '<div class="goal-top"><h3>' +
+        esc(goal.title ?? goal.originalGoal ?? "未命名用户目标") +
+        '</h3><span class="badge">' +
+        esc(STATUSES[goal.status] ?? goal.status ?? "状态未知") +
+        "</span></div>"
+      : "") +
+    '<p class="note report-time">汇报于 ' +
     esc(formatTime(goal.updatedAt)) +
     (goal.stateAdvanced ||
     goal.contentFreshness === "state-advanced" ||
     goal.stale
       ? " · 台账已有更新，计数按最新台账"
       : "") +
-    '</p><p class="goal-intent">' +
+    '</p><details class="goal-origin" data-fold-key="' +
+    esc(
+      JSON.stringify([
+        "goal-origin",
+        goal.id ?? goal.goalId ?? "",
+        goal.updatedAt ?? "",
+      ]),
+    ) +
+    '"><summary>原始目标</summary><p class="goal-intent">' +
     esc(goal.userRequest ?? goal.originalGoal ?? goal.summary ?? "") +
-    '</p><div class="goal-numbers"><strong>' +
+    '</p></details><div class="goal-numbers"><strong>' +
     number(p.accepted) +
     " <small>已验收</small></strong><span>/ " +
     number(p.included) +
@@ -1229,7 +1522,7 @@ function goalCard(goal) {
     number(p.cancelled) +
     " 已取消</span><b>" +
     (p.percentage === null ? "进度未知" : p.percentage + "%") +
-    '</b></div><p class="note">比例 = 已验收 ÷（已纳入 − 已取消）；仅为执行子项台账进度，不代表业务质量。</p><div class="goal-columns"><section><h4>最近工作 / 已完成</h4>' +
+    '</b></div><div class="goal-columns"><section><h4>最近工作 / 已完成</h4>' +
     textList(
       goal.recentWork ?? goal.recentCompleted,
       "Manager 尚未汇报最近工作",
@@ -1250,10 +1543,319 @@ function goalCard(goal) {
       ? '<p class="note">待用户决定事项见顶部决策清单。</p>'
       : '<p class="note">本次 Manager 汇报未列出待用户决定事项。</p>') +
     evidenceDetails(goal) +
+    '<details class="metric-definition"><summary>子项进度口径</summary><p class="note">比例 = 已验收 ÷（已纳入 − 已取消）；仅为执行子项台账进度，不代表业务质量。</p></details>' +
     "</article>"
   );
 }
-export function renderOverview(data, scope, state) {
+function loadingWithoutSnapshot(team) {
+  return team.loading === true && team.available !== true;
+}
+function overviewEntry(team) {
+  if (loadingWithoutSnapshot(team)) {
+    return {team, report:{status:"loading"}, goals:[], rounds:[], history:[], loadingOnly:true};
+  }
+  const report = team.managerReport ?? team.managerGoals ?? {};
+  const allGoals = array(team.goals ?? report.goals);
+  const goals = allGoals.filter(isCurrentGoal).sort(goalPriority);
+  const rounds = (
+    Array.isArray(team.rounds)
+      ? team.rounds
+      : [...array(team.rounds?.open), ...array(team.rounds?.recentClosed)]
+  )
+    .map((round) => ({
+      ...round,
+      _latestAt: Math.max(
+        timeValue(round.openedAt),
+        timeValue(round.closedAt),
+        ...array(team.tasks)
+          .filter(
+            (task) =>
+              task.roundId === round.id ||
+              array(round.taskIds).includes(task.id),
+          )
+          .map((task) => timeValue(task.updatedAt)),
+      ),
+      _needsUser: array(team.tasks).some(
+        (task) => task.roundId === round.id && task.blocker?.needsUser,
+      ),
+      _blocked: array(team.tasks).some(
+        (task) => task.roundId === round.id && task.blocker,
+      ),
+    }))
+    .sort(
+      (a, b) =>
+        Number(!!b._needsUser) - Number(!!a._needsUser) ||
+        Number(!!b._blocked) - Number(!!a._blocked) ||
+        b._latestAt - a._latestAt,
+    );
+  const history = [
+    ...allGoals.filter((goal) => !isCurrentGoal(goal)),
+    ...array(team.goalReports ?? report.history),
+  ].sort(
+    (a, b) => timeValue(b.at ?? b.updatedAt) - timeValue(a.at ?? a.updatedAt),
+  );
+  const versions = new Map();
+  const keyedHistory = history.map((item) => {
+    const base = JSON.stringify([
+      item.goalId ?? item.id ?? "",
+      item.version ?? item.reportVersion ?? "",
+      item.sourceVersion ?? "",
+      item.updatedAt ?? item.at ?? item.reportedAt ?? "",
+    ]);
+    const ordinal = versions.get(base) ?? 0;
+    versions.set(base, ordinal + 1);
+    return { ...item, _overviewKey: JSON.stringify([base, ordinal]) };
+  });
+  const previousData = team.available === true &&
+    (team.refreshing === true || team.currentVerified === false);
+  return { team, report, goals, rounds, history: keyedHistory, previousData };
+}
+function overviewItemKey(item, kind) {
+  return kind === "history"
+    ? item._overviewKey
+    : String(item.id ?? item.goalId ?? "");
+}
+function overviewSelection(entry, kind, id) {
+  return esc(JSON.stringify([entry.team.id, kind, id ?? ""]));
+}
+function overviewRow(entry, item, kind, selected) {
+  const active =
+    selected.entry.team.id === entry.team.id &&
+    selected.kind === kind &&
+    overviewItemKey(selected.item ?? {}, kind) === overviewItemKey(item, kind);
+  const progress = goalProgress(item);
+  const status =
+    kind === "round"
+      ? item.status === "open"
+        ? progress.denominator > 0 && progress.accepted === progress.denominator
+          ? "子项已验收 · 轮次未关闭"
+          : "轮次未关闭"
+        : (STATUSES[item.status] ?? item.status ?? "状态未知")
+      : (STATUSES[item.status] ?? item.status ?? "状态未知");
+  const counts =
+    progress.accepted === null || progress.denominator === null
+      ? "子项进度未知"
+      : "已验收 " +
+        number(progress.accepted) +
+        " / " +
+        number(progress.denominator);
+  return (
+    '<article class="' +
+    (kind === "round" ? "round round-summary" : "goal") +
+    '"><button type="button" class="overview-row" data-overview-select="' +
+    overviewSelection(entry, kind, overviewItemKey(item, kind)) +
+    '" aria-current="' +
+    active +
+    '"><span class="item-art" aria-hidden="true"><i class="di ' +
+    (kind === "round" ? "ic-history" : "ic-box") +
+    '"></i></span><span class="row-heading"><strong>' +
+    esc(item.title ?? item.id) +
+    '</strong></span><span class="row-meta"><span class="badge">' +
+    esc(status) +
+    "</span><span>" +
+    esc(counts) +
+    "</span></span></button></article>"
+  );
+}
+function overviewTeam(entry, selected) {
+  const { team, report, goals, rounds, history } = entry;
+  if (entry.loadingOnly) {
+    return '<section class="team-goal"><details class="overview-group" data-fold-key="' +
+      esc(JSON.stringify(["team",team.id])) +
+      '" open><summary><span class="team-summary"><strong>' +
+      esc(team.name ?? team.id) +
+      '</strong><small>正在加载团队数据</small></span></summary>' +
+      '<div class="empty" role="status">正在读取团队登记，尚无已验证快照。</div>' +
+      '</details></section>';
+  }
+  const items = goals.length ? goals : rounds;
+  const kind = goals.length ? "goal" : "round";
+  const description =
+    entry.previousData
+      ? team.refreshing ? "上次已读取的数据 · 刷新中" : "上次已读取的数据 · 当前未确认"
+      : team.available === false
+      ? "团队台账不可用"
+      : goals.length
+        ? goals.length + " 个用户目标"
+        : report.status === "unavailable"
+          ? "目标汇报暂不可用"
+          : history.length
+            ? "仅有较早目标汇报"
+            : "未收到 Manager 目标汇报";
+  return (
+    '<section class="team-goal"><details class="overview-group" data-fold-key="' +
+    esc(JSON.stringify(["team", team.id])) +
+    '" open><summary><span class="team-summary"><strong>' +
+    esc(team.name ?? team.id) +
+    "</strong><small>" +
+    esc(description) +
+    '</small></span></summary><div class="team-group-body"><div class="team-manager">' +
+    managerLink(team.managerThreadId) +
+    "</div>" +
+    (team.available === false
+      ? empty("团队台账当前不可用；目标和进展均未知")
+      : (!goals.length
+          ? '<p class="fallback-label">台账轮次 · 并非用户原始目标</p><p class="fallback-status note">执行台账：' +
+            array(team.tasks).filter((task) => task.status === "executing")
+              .length +
+            " 项执行中 · " +
+            array(team.tasks).filter((task) => task.status === "approved")
+              .length +
+            " 项已验收。<br>卡点与是否需要我决定：未知，尚无当前 Manager 汇报。</p>"
+          : "") +
+        (items.length
+          ? items
+              .slice(0, 2)
+              .map((item) => overviewRow(entry, item, kind, selected))
+              .join("") +
+            (items.length > 2
+              ? '<details class="old-reports" data-fold-key="' +
+                esc(JSON.stringify(["more", team.id])) +
+                '"><summary>更多' +
+                (goals.length ? "用户目标" : "台账轮次") +
+                "（" +
+                (items.length - 2) +
+                "）</summary>" +
+                items
+                  .slice(2)
+                  .map((item) => overviewRow(entry, item, kind, selected))
+                  .join("") +
+                "</details>"
+              : "")
+          : empty(
+              "未提供轮次级进展。请由 Manager 维护用户原始目标；不从执行任务名称推断。",
+            ))) +
+    (history.length
+      ? '<details class="old-reports" data-fold-key="' +
+        esc(JSON.stringify(["history", team.id])) +
+        '"><summary>历史目标汇报（' +
+        history.length +
+        "）</summary>" +
+        history
+          .map(
+            (item) =>
+              '<button type="button" class="history-row" data-overview-select="' +
+              overviewSelection(
+                entry,
+                "history",
+                overviewItemKey(item, "history"),
+              ) +
+              '">' +
+              esc(item.title ?? item.goalTitle ?? "目标汇报") +
+              "<small>" +
+              esc(formatTime(item.updatedAt ?? item.at)) +
+              "</small></button>",
+          )
+          .join("") +
+        "</details>"
+      : "") +
+    '<div class="team-goal-actions">' +
+    button("查看执行明细", 'data-execution-team="' + esc(team.id) + '"') +
+    button(
+      "任务时间线",
+      'data-view="timeline" data-team="' + esc(team.id) + '"',
+    ) +
+    "</div></div></details></section>"
+  );
+}
+function overviewDetail(selected) {
+  if (!selected)
+    return (
+      '<section class="overview-detail card">' +
+      empty("当前范围没有可展示的团队。") +
+      "</section>"
+    );
+  const { entry, kind, item } = selected;
+  const { team, report } = entry;
+  if (entry.loadingOnly) {
+    return '<section class="overview-detail card" aria-label="选中工作详情">' +
+      '<div class="detail-banner"><p class="detail-top">' +
+      esc(team.name ?? team.id) +
+      '<span class="banner-badge">加载中</span></p><h2>正在加载团队数据</h2></div>' +
+      '<div class="overview-detail-body"><div class="empty" role="status">' +
+      '正在读取团队登记，尚无已验证快照。</div></div></section>';
+  }
+  const title = item?.title ?? team.name ?? team.id;
+  const label =
+    kind === "goal"
+      ? "Manager 用户目标"
+      : kind === "history"
+        ? "历史目标汇报"
+        : kind === "round"
+          ? "台账轮次 · 并非用户原始目标"
+          : "团队摘要";
+  const banner =
+    '<div class="detail-banner"><p class="detail-top">' +
+    esc(team.name ?? team.id) +
+    '<span class="banner-badge">' +
+    esc(entry.previousData
+      ? (team.refreshing ? "上次已读取的数据 · 刷新中" : "上次已读取的数据 · 当前未确认")
+      : label) +
+    "</span></p><h2>" +
+    esc(title) +
+    '</h2><span class="folio" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+  let body;
+  if (team.available === false)
+    body = empty("团队台账当前不可用；目标和进展均未知。");
+  else if (kind === "goal" || kind === "history")
+    body =
+      (kind === "history"
+        ? '<p class="historical-note">旧汇报，需由 Manager 核实当前进展。</p>'
+        : "") + goalCard(item, { showHeading: false });
+  else {
+    const progress = item ? goalProgress(item) : null;
+    body =
+      '<div class="round-detail"><p class="fallback-label">' +
+      esc(
+        report.status === "unavailable"
+          ? "Manager 目标汇报暂不可用"
+          : "未收到当前 Manager 目标汇报",
+      ) +
+      "</p>" +
+      (item
+        ? '<div class="goal-numbers"><strong>' +
+          number(progress.accepted) +
+          " <small>已验收</small></strong><span>/ " +
+          number(progress.included) +
+          " 已纳入</span><span>" +
+          number(progress.cancelled) +
+          " 已取消</span><b>" +
+          (progress.percentage === null
+            ? "进度未知"
+            : progress.percentage + "%") +
+          '</b></div><p class="note">比例 = 已验收 ÷（已纳入 − 已取消）；仅为执行子项台账进度，不代表业务质量。</p><div class="detail-section"><h3>轮次记录</h3><p class="note">开启 ' +
+          esc(formatTime(item.openedAt)) +
+          (item.closedAt ? " · 关闭 " + esc(formatTime(item.closedAt)) : "") +
+          '</p><p class="note">状态 ' +
+          esc(
+            item.status === "open"
+              ? "轮次未关闭"
+              : (STATUSES[item.status] ?? item.status ?? "未知"),
+          ) +
+          "</p></div>"
+        : "") +
+      '<div class="detail-section"><h3>当前卡点 / 需要我决定</h3><p class="note">未知，尚无当前 Manager 汇报；未报告不代表无卡点。</p></div><div class="next-step"><b>下一步</b><p>待 Manager 维护用户目标、最近完成工作和下一步；当前仅有轮次级事实。</p></div></div>';
+  }
+  return (
+    '<section class="overview-detail card" aria-label="选中工作详情">' +
+    banner +
+    '<div class="overview-detail-body">' +
+    body +
+    '<div class="detail-actions">' +
+    managerLink(team.managerThreadId) +
+    button("查看执行明细", 'data-execution-team="' + esc(team.id) + '"') +
+    button(
+      "同队 Token 指标",
+      'data-metric="tokens" data-team="' + esc(team.id) + '"',
+    ) +
+    button(
+      "同队 MCP 指标",
+      'data-metric="mcp" data-team="' + esc(team.id) + '"',
+    ) +
+    "</div></div></section>"
+  );
+}
+export function renderOverview(data, scope, state, rememberDefault) {
   if (state.executionDetails)
     return (
       '<div class="heading">' +
@@ -1261,117 +1863,58 @@ export function renderOverview(data, scope, state) {
       "<h2>执行明细</h2></div>" +
       renderExecutionDetails(data, scope, state)
     );
-  const teams = array(data.teams).filter(
-    (t) => !scope.teamId || t.id === scope.teamId,
-  );
+  const entries = array(data.teams)
+    .filter((team) => !scope.teamId || team.id === scope.teamId)
+    .map(overviewEntry);
+  let selection = [];
+  try {
+    selection = JSON.parse(state.overviewSelection ?? "[]");
+  } catch {}
+  const requested = entries.find((entry) => entry.team.id === selection[0]);
+  const readable = (entry) => !entry.loadingOnly && entry.team.available !== false;
+  const entry = requested
+    ?? entries.find((entry) => readable(entry) && (entry.goals.length || entry.rounds.length))
+    ?? entries.find(readable)
+    ?? entries[0];
+  let selected = null;
+  if (entry) {
+    const kinds = {
+      goal: entry.goals,
+      round: entry.rounds,
+      history: entry.history,
+    };
+    const found = requested && array(kinds[selection[1]]).find(
+      (item) => overviewItemKey(item, selection[1]) === selection[2],
+    );
+    const kind = found
+      ? selection[1]
+      : entry.goals.length
+        ? "goal"
+        : entry.rounds.length
+          ? "round"
+          : "team";
+    selected = {
+      entry,
+      kind,
+      item:
+        found ??
+        (kind === "goal"
+          ? entry.goals[0]
+          : kind === "round"
+            ? entry.rounds[0]
+            : null),
+    };
+  }
+  if (!scope.teamId && !requested && selected?.item) {
+    rememberDefault?.([entry.team.id, selected.kind, overviewItemKey(selected.item, selected.kind)]);
+  }
   return (
-    renderGoalDecisions(teams) +
-    '<div class="heading"><h2>我的团队在推进什么</h2><span class="note">以 Manager 面向用户维护的目标与汇报为准</span></div><div class="team-goals">' +
-    teams
-      .map((team) => {
-        const report = team.managerReport ?? team.managerGoals ?? {},
-          allGoals = array(team.goals ?? report.goals),
-          goals = allGoals.filter(isCurrentGoal).sort(goalPriority),
-          rounds = (
-            Array.isArray(team.rounds)
-              ? team.rounds
-              : [
-                  ...array(team.rounds?.open),
-                  ...array(team.rounds?.recentClosed),
-                ]
-          ).map((r) => ({
-            ...r,
-            _latestAt: Math.max(
-              timeValue(r.openedAt),
-              timeValue(r.closedAt),
-              ...array(team.tasks)
-                .filter(
-                  (t) => t.roundId === r.id || array(r.taskIds).includes(t.id),
-                )
-                .map((t) => timeValue(t.updatedAt)),
-            ),
-            _needsUser: array(team.tasks).some(
-              (t) => t.roundId === r.id && t.blocker?.needsUser,
-            ),
-            _blocked: array(team.tasks).some(
-              (t) => t.roundId === r.id && t.blocker,
-            ),
-          })),
-          history = [
-            ...allGoals.filter((g) => !isCurrentGoal(g)),
-            ...array(team.goalReports ?? report.history),
-          ];
-        return (
-          '<section class="card team-goal"><header><div><h2>' +
-          esc(team.name ?? team.id) +
-          '</h2><p class="note">' +
-          (goals.length
-            ? goals.length + " 个用户目标"
-            : report.status === "unavailable"
-              ? "目标汇报暂不可用"
-              : history.length
-                ? "仅有较早目标汇报"
-                : "未收到 Manager 目标汇报") +
-          "</p></div>" +
-          managerLink(team.managerThreadId) +
-          "</header>" +
-          (team.available === false
-            ? empty("团队台账当前不可用；目标和进展均未知")
-            : goals.length
-              ? goals.slice(0, 2).map(goalCard).join("") +
-                (goals.length > 2
-                  ? '<details class="old-reports"><summary>更多用户目标（' +
-                    (goals.length - 2) +
-                    "）</summary>" +
-                    goals.slice(2).map(goalCard).join("") +
-                    "</details>"
-                  : "")
-              : '<div class="round-fallback"><p class="fallback-label">台账轮次 · 并非用户原始目标</p><p class="fallback-status note">执行台账：' +
-                array(team.tasks).filter((t) => t.status === "executing")
-                  .length +
-                " 项执行中 · " +
-                array(team.tasks).filter((t) => t.status === "approved")
-                  .length +
-                " 项已验收。<br>卡点与是否需要我决定：未知，尚无当前 Manager 汇报。</p>" +
-                (rounds.length
-                  ? renderRoundSummaries(rounds)
-                  : empty(
-                      "未提供轮次级进展。请由 Manager 维护用户原始目标；不从执行任务名称推断。",
-                    )) +
-                "</div>") +
-          (history.length
-            ? '<details class="old-reports"><summary>历史目标汇报（' +
-              history.length +
-              "）</summary>" +
-              history
-                .slice()
-                .sort(
-                  (a, b) =>
-                    timeValue(b.at ?? b.updatedAt) -
-                    timeValue(a.at ?? a.updatedAt),
-                )
-                .map(
-                  (report) =>
-                    "<article><h3>" +
-                    esc(report.title ?? report.goalTitle ?? "目标汇报") +
-                    '</h3><p class="note">旧汇报，需由 Manager 核实当前进展</p>' +
-                    goalCard(report) +
-                    "</article>",
-                )
-                .join("") +
-              "</details>"
-            : "") +
-          '<div class="team-goal-actions">' +
-          button("查看执行明细", 'data-execution-team="' + esc(team.id) + '"') +
-          button(
-            "任务时间线",
-            'data-view="timeline" data-team="' + esc(team.id) + '"',
-          ) +
-          "</div></section>"
-        );
-      })
-      .join("") +
-    '</div><p class="note">已纳入：当前明确关联的执行子项（包含已取消项）；已验收：Manager 已确认通过的子项；已取消：明确从执行范围移出的子项。跨轮次目标按明确关联统计，不按任务名称自动合并。</p>'
+    renderGoalDecisions(entries) +
+    '<div class="overview-desk"><div class="team-goals" aria-label="团队工作列表">' +
+    entries.map((entry) => overviewTeam(entry, selected)).join("") +
+    "</div>" +
+    overviewDetail(selected) +
+    '</div><details class="progress-definition"><summary>子项进度口径</summary><p class="note">已纳入：当前明确关联的执行子项（包含已取消项）；已验收：Manager 已确认通过的子项；已取消：明确从执行范围移出的子项。跨轮次目标按明确关联统计，不按任务名称自动合并。</p></details>'
   );
 }
 
@@ -1446,16 +1989,17 @@ export function goalPriority(a, b) {
     String(a.id).localeCompare(String(b.id))
   );
 }
-function renderGoalDecisions(teams) {
-  const items = teams.flatMap((team) =>
-    array(team.goals ?? team.managerReport?.goals ?? team.managerGoals?.goals)
-      .filter(isCurrentGoal)
+function renderGoalDecisions(entries) {
+  const readable = entries.filter((entry) => !entry.loadingOnly && entry.team.available !== false);
+  const items = readable.flatMap(({ team, goals, previousData }) =>
+    goals
       .flatMap((goal) =>
         array(goal.decisions).map((text) => ({
           team: team.name,
           title: goal.title,
           text,
           at: goal.updatedAt,
+          previousData,
           stale:
             goal.stateAdvanced ||
             goal.contentFreshness === "state-advanced" ||
@@ -1463,10 +2007,12 @@ function renderGoalDecisions(teams) {
         })),
       ),
   );
+  const hint = readable.length < entries.length ? "已读团队" :
+    items.some((item) => item.previousData) ? "含上次简报" : "展开查看";
   return items.length
-    ? '<section class="decision goal-decisions"><h2>' +
+    ? '<details class="goal-decisions" data-fold-key="goal-decisions"><summary><span>待我决定</span><strong>' +
         items.length +
-        " 项需要我决定</h2><ul>" +
+        '</strong><span class="decision-hint">' + hint + '</span></summary><ul>' +
         items
           .map(
             (item) =>
@@ -1479,9 +2025,10 @@ function renderGoalDecisions(teams) {
               "</span><small>汇报于 " +
               esc(formatTime(item.at)) +
               (item.stale ? " · 台账已有更新" : "") +
+              (item.previousData ? " · 本轮尚未确认" : "") +
               "</small></li>",
           )
           .join("") +
-        "</ul></section>"
+        "</ul></details>"
     : "";
 }
