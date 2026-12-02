@@ -563,6 +563,8 @@ export function createWorkbench({
     el("all-dates")?.classList.toggle("active", state.dateMode === "all");
     el("stamp").textContent = "数据截至 " + formatTime(state.data.asOf);
     noticePresentation.update();
+    const filters = el("filters");
+    if (filters.closest?.(".wd-filter-slot")) el("content").before(filters);
     el("content").innerHTML =
       state.detailsPending && state.view !== "watchdog" && (state.view !== "overview" || state.executionDetails)
         ? empty("正在验证并读取所选详细数据，尚未返回的数据数量未知…")
@@ -575,6 +577,11 @@ export function createWorkbench({
           : state.view === "watchdog"
             ? renderWatchdog(state.watchdog, state, state)
             : renderMetrics(state.data, state, state, state.view);
+    const slot = doc.querySelector?.(".wd-filter-slot");
+    if (slot) slot.append(filters);
+    el("clear").textContent = slot ? "×" : "清除筛选";
+    el("clear").setAttribute?.("aria-label",slot?"清除任务筛选":"清除筛选");
+    el("clear").hidden = Boolean(slot && !state.taskId);
     for (const node of doc.querySelectorAll?.("details[data-fold-key]") ?? []) {
       if (foldStates.has(node.dataset.foldKey))
         node.open = foldStates.get(node.dataset.foldKey);
@@ -841,7 +848,11 @@ export function createWorkbench({
     const b = event.target.closest("button");
     if (!b || b.disabled) return;
     const d = b.dataset;
-    if (d.overviewSelect !== undefined) {
+    if (d.watchdogDays !== undefined) {
+      state.watchdogDays = Number(d.watchdogDays);
+      state.page = 1;
+      render();
+    } else if (d.overviewSelect !== undefined) {
       state.overviewSelection = d.overviewSelect;
       render();
     } else if (d.executionTeam !== undefined) {
@@ -932,7 +943,8 @@ export function createWorkbench({
     changed();
   });
   el("clear").addEventListener("click", () => {
-    Object.assign(state, { teamId: "", taskId: "", role: "", date: "" });
+    if (state.view === "watchdog") state.taskId = "";
+    else Object.assign(state, { teamId: "", taskId: "", role: "", date: "" });
     changed();
   });
   el("filters").addEventListener("submit", (e) => e.preventDefault());
@@ -1246,6 +1258,68 @@ export function renderMetrics(data, scope, state, kind) {
       : '<p class="note">总 Token、净 Token 与缓存输入按报告原值分别汇总；不据此推算费用。</p>')
   );
 }
+const incidentLabels = new Map(Object.entries({
+  'submission-unhandled':'提交待审', 'blocker-unhandled':'阻塞待处理',
+  'ended-without-submission':'执行结束未提交', 'notice-not-delivered':'提交通知未送达',
+  approved:'通过', rework:'返工', submitted:'待审', reviewing:'审查中', cancelled:'已取消',
+  delivered:'已送达', responded:'已回应', 'not-sent':'未发送', conflict:'证据冲突', unknown:'未知'
+}));
+function incidentLabel(value) { return esc(incidentLabels.get(value) ?? value ?? '未知'); }
+function evidenceSummary(attempts, field, positive) {
+  if (!attempts.length) return '—';
+  const statuses = attempts.map(a => a[field]);
+  if (statuses.includes(positive)) return incidentLabel(positive);
+  if (statuses.includes('conflict')) return '证据冲突';
+  return statuses.every(s => s === 'not-sent') ? '未发送' : '未知';
+}
+function incidentDetails(row) {
+  const lines = [];
+  if (row.submittedAt) lines.push('提交 · '+esc(formatTime(row.submittedAt)));
+  for (const a of row.attempts) {
+    lines.push('提醒 · '+esc(formatTime(a.at))+' · '+incidentLabel(a.delivery)+' / '+incidentLabel(a.response));
+    if (a.responseAt) lines.push('Manager 回应 · '+esc(formatTime(a.responseAt)));
+  }
+  if (row.resolvedAt) lines.push('异常解除 · '+esc(formatTime(row.resolvedAt)));
+  if (row.acceptance?.at) lines.push('业务记录 · '+esc(formatTime(row.acceptance.at))+' · '+incidentLabel(row.acceptance.status));
+  return '<details><summary>'+esc(formatTime(row.firstSeenAt))+'</summary>'+lines.join('<br>')+'</details>';
+}
+function renderIncidentLedger(teams, scope, state) {
+  const days = Number(state.watchdogDays) || 0;
+  const start = days ? Date.now()-days*86400000 : -Infinity;
+  const rows = teams.flatMap(team => array(team.incidents)
+    .filter(row => (!scope.taskId || row.taskId === scope.taskId) && timeValue(row.firstSeenAt) >= start)
+    .map(row => ({...row, team}))).sort((a,b)=>timeValue(b.firstSeenAt)-timeValue(a.firstSeenAt));
+  const windowButtons = [0,7,30].map(n=>'<button type="button" data-watchdog-days="'+n+'" aria-pressed="'+(n===days)+'">'+(n?'近 '+n+' 天':'全部留存')+'</button>').join(' ');
+  const health = teams.map((team,index)=>{
+    const list = rows.filter(r=>r.team===team);
+    const attempts = new Map(list.flatMap(r=>r.attempts.map(a=>[a.attemptId,a])));
+    const known = team.status === 'available';
+    const url = managerUrl(array(state.data?.teams).find(t=>t.id===team.teamId)?.managerThreadId);
+    const live = team.heartbeat?.live === true || team.heartbeat?.live === 'alive';
+    const values = [
+      ['当前异常',number(team.current?.active)],['待处理',number(team.current?.pending)],
+      ['发现异常',known?number(list.length):'未知'],['提醒尝试',known?number(attempts.size):'未知'],
+      ['确认送达',known?number([...attempts.values()].filter(a=>a.delivery==='delivered').length):'未知']
+    ];
+    return '<section class="wd-panel"><header><strong>'+esc(team.name ?? team.teamId)+'</strong>'+
+      (url?'<a href="'+esc(url)+'">Manager 对话 ↗</a>':'')+
+      '<details data-fold-key="wd-service-'+esc(team.teamId)+'"><summary class="'+(live?'live':'')+'">'+
+      (live?'巡检运行中':'巡检状态')+'</summary><div>服务阶段 '+esc(team.heartbeat?.servicePhase ?? '未知')+
+      '<br>实时存活 '+esc(team.heartbeat?.live ?? '未知')+'<br>覆盖 '+esc(team.coverage?.status ?? '未知')+'<br>最近检查 '+
+      esc(formatTime(team.inspection?.lastCheckedAt))+'<br>累计检查 '+number(team.cumulative?.checks)+'</div></details></header>'+
+      (teams.length===1?'<div class="wd-filter-slot"></div>':'')+
+      '<dl>'+values.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+value+'</dd></div>').join('')+'</dl></section>';
+  });
+  const page = paginate(rows,state.page,25);
+  return '<div class="heading"><h2>Watchdog 监控</h2></div>'+ (teams.length>1?'<div class="wd-filter-slot"></div>':'')+health.join('')+
+    '<div class="wd-ledger-head"><h2>异常处理台账</h2><div>'+windowButtons+'</div></div><div class="card">'+
+    (page.rows.length ? table(['发现时间 / 明细','团队 / 任务','异常','提醒次数','送达','Manager 回应','业务结果'],
+    page.rows.map(r=>[incidentDetails(r),(scope.teamId?'':esc(r.team.name)+'<br>')+taskLink(r.team.teamId,r.taskId,r.title)+(r.version?' <span class="wd-version">v'+number(r.version)+'</span>':''),
+      incidentLabel(r.type)+' · '+(r.active?'待处理':'已解除'),number(r.attempts.length),
+      evidenceSummary(r.attempts,'delivery','delivered'),evidenceSummary(r.attempts,'response','responded'),'<span class="wd-result '+esc(r.acceptance?.status)+'">'+incidentLabel(r.acceptance?.status)+'</span>']))
+    : empty(teams.some(t=>t.status!=='available')?'部分团队异常记录不可用':'此范围内没有留存的异常'))+pager(page)+'</div>';
+}
+
 export function renderWatchdog(value, scope, state) {
   if (!value) return empty("正在读取 Watchdog 快照…");
   const teams = array(value.teams).filter(
@@ -1271,6 +1345,7 @@ export function renderWatchdog(value, scope, state) {
       state.page,
       25,
     );
+  if (teams.length && teams.every(t=>Array.isArray(t.incidents))) return renderIncidentLedger(teams,scope,state);
   const scopeNote = scope.taskId
     ? "当前异常与回执按任务筛选；累计次数仍为团队留存总量。"
     : "累计数仅覆盖留存记录，不能证明全历史完整。";

@@ -4,6 +4,7 @@ import { validate } from './runtime.mjs';
 import { validateWatchdogStore, STORE_LIMITS } from './watchdog-store-contract.mjs';
 import {
   projectWatchdogReceiptViews,
+  submissionOutcome,
   selectWatchdogDelivery,
 } from './team-workbench-watchdog-receipts.mjs';
 import {
@@ -57,6 +58,7 @@ const empty = (team, status) => ({
   cumulative: Object.fromEntries(counters.map((k) => [k, null])),
   current: { active: null, pending: null },
   reminders: [],
+  incidents: [],
   duplicates: {
     sameTask: null,
     sameSubmission: null,
@@ -75,6 +77,40 @@ function repeated(values) {
 function publicStatus(value, allowed) {
   return allowed.includes(value) ? value : 'unknown';
 }
+export function projectIncidentLedger(state, anomalies, reminders) {
+  const tasks = new Map(state.tasks.map(task => [task.id, task]));
+  const history = new Map();
+  for (const [index, event] of state.events.entries()) {
+    if (!event.taskId) continue;
+    if (!history.has(event.taskId)) history.set(event.taskId, []);
+    history.get(event.taskId).push({event, index});
+  }
+  const byKey = new Map();
+  for (const attempt of reminders) {
+    for (const key of new Set(attempt.anomalyIds)) {
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push({attemptId:attempt.attemptId, at:attempt.at, delivery:attempt.delivery.status,
+        response:attempt.response.status, responseAt:attempt.response.at});
+    }
+  }
+  return anomalies.map(a => {
+    const task = tasks.get(a.taskId);
+    const events = (history.get(a.taskId) ?? []).filter(({event}) => event.roundId === task?.roundId);
+    const submissionId = a.type === 'submission-unhandled' ? a.evidence.eventId :
+      a.type === 'notice-not-delivered' ? a.evidence.submissionId : null;
+    const submissions = events.filter(({event}) => event.type === 'submit');
+    const index = submissions.findIndex(({event}) => event.id === submissionId);
+    const submit = submissions[index];
+    const execution = submit && events.findLast(({event,index}) => index < submit.index && ['assign','startTask','rework'].includes(event.type));
+    const bound = submit && execution?.event.id === a.executionId;
+    return {key:a.key, taskId:a.taskId, title:task?.title ?? a.taskId, type:a.type, active:a.active,
+      firstSeenAt:a.firstSeenAt, resolvedAt:a.active ? null : a.resolvedAt ?? null,
+      version:bound ? index+1 : null, submittedAt:bound ? submit.event.at : null,
+      acceptance:bound ? submissionOutcome(events,submit) : {status:'unknown'},
+      attempts:byKey.get(a.key) ?? []};
+  });
+}
+
 export async function readWorkbenchWatchdog({
   teams,
   controlRoot = null,
@@ -336,6 +372,7 @@ export async function readWorkbenchWatchdog({
         .length,
       coverage: knownTasks && knownSubmissions && knownNative ? 'complete' : 'partial',
     };
+    row.incidents = projectIncidentLedger(state, anomalies, allRows);
     row.reminders = allRows.slice(-100).reverse();
     row.retainedAttempts = allRows.length;
     row.truncated = allRows.length > 100;

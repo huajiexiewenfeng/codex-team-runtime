@@ -108,6 +108,10 @@ function submissionFor(state, events, attempt, context, anomalies) {
     )
   )
     return { status: 'conflict' };
+  return submissionOutcome(events, submit);
+}
+
+export function submissionOutcome(events, submit) {
   let observed = submit.event,
     status = 'submitted';
   for (const { event, index } of events) {

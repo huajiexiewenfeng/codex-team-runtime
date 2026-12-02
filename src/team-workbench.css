@@ -1643,3 +1643,24 @@ main {
     font-size: 10px;
   }
 }
+
+/* Watchdog team scope and incident history */
+body:has(.wd-panel) #teams .shortcut{display:none}
+body:has(.wd-panel) #teams .team{width:100%;border-left:3px solid transparent;border-radius:7px;padding-block:10px}
+body:has(.wd-panel) #teams .active{border-left-color:#395de1}
+body:has(.wd-panel) #teams .team::before{border-radius:50%;background:transparent}
+body:has(.wd-panel) #teams .active::before{background:#4867e8;box-shadow:inset 0 0 0 2px white}
+.wd-panel{border:1px solid #d9e0ee;background:white;border-radius:12px;margin:10px 0;overflow:visible}
+.wd-panel header{display:flex;align-items:center;gap:18px;padding:16px 22px}
+.wd-panel header strong{font-size:18px}.wd-panel header a{color:#365acb;text-decoration:none}
+.wd-panel details{margin-left:auto;position:relative}.wd-panel details summary{cursor:pointer}
+.wd-panel details summary.live{color:#12805b}.wd-panel details>div{position:absolute;top:100%;right:0;z-index:2;background:white;padding:14px;min-width:220px;box-shadow:0 4px 20px #18284820;border-radius:8px}
+.wd-panel dl{display:grid;grid-template-columns:repeat(5,1fr);margin:0;border-top:1px solid #e1e6ef;padding:14px 0}
+.wd-panel dl>div{text-align:center;border-right:1px solid #e3e8f1}.wd-panel dl>div:last-child{border:0}
+.wd-panel dt{color:#53627c}.wd-panel dd{margin:4px 0 0;font-size:23px;font-weight:650;font-variant-numeric:tabular-nums}
+.wd-filter-slot #filters{justify-content:flex-start;border-top:1px solid #e1e6ef;padding:12px 22px;margin:0}
+.wd-filter-slot #clear{margin:0}.wd-filter-slot #task{width:min(38vw,530px);max-width:100%}
+.wd-ledger-head{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px}
+.wd-ledger-head h2{margin:0}.wd-ledger-head button{margin-left:4px}.wd-ledger-head [aria-pressed=true]{background:#395de1;color:white}
+.wd-result{display:inline-block;padding:2px 8px;border-radius:6px;background:#f0f2f6}.wd-result.approved{color:#176135;background:#e5f5ea}.wd-result.rework{color:#935b0b;background:#fff0ce}
+.wd-version{color:#4e5b74;background:#eef1f6;border-radius:4px;padding:1px 5px;white-space:nowrap}
