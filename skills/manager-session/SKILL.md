@@ -14,6 +14,15 @@ Source implementation or installation alone does not refresh existing Agents.
 
 When the structured tools are explicitly installed, follow [structured submission and concise progress](references/structured-submission.md). Manager/Liaison read `team_context.progress_summary` for the exact task at existing checkpoints under [Results-first supervision](references/structured-submission.md#results-first-supervision); do not ask Workers for ordinary progress or add polling. Workers report actionable blockers with `team_context.report_blocker`; Manager state changes remain separate. Resolve the installed inbox mode first: queue_first uses durable submit then the inbox route above; only verified legacy/observe uses the fixed authorized host flow instead of LLM planning each notification step.
 
+## Existing team conversations
+
+For every authorized `send_message_to_thread` call, pass only `threadId`, `prompt`
+and, when required, `hostId`. This also applies to direct Worker reports, Liaison
+handoffs, dispatch, rework and retries. Omit `model`, `thinking` and reasoning
+overrides even when null. The recipient owns its settings. Apply role defaults
+only when creating a new conversation. Preserve routing, authorization and
+send-once checks.
+
 ## Model configuration and queries
 
 For model defaults, use [model configuration](references/model-configuration.md).

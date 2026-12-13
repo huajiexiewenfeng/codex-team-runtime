@@ -59,7 +59,8 @@ export async function dispatchManagerOperation(args) {
     if(prepared.sendNow!==true)return prepared;
     let outcome;
     try {
-      const raw=await host.send(prepared.hostRequest);
+      const {tool, arguments: {hostId, threadId, prompt}} = prepared.hostRequest;
+      const raw = await host.send({tool, arguments: {hostId, threadId, prompt}});
       outcome=await host.result(raw,prepared.resultRequestBase.attempt_id);
     } catch(e) {
       // A thrown/lost host result is unknown. Require the host to provide real

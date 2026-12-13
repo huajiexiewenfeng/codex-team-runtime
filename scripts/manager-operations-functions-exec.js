@@ -14,6 +14,13 @@ function managerOpsBase64(value) {
     out.push(alphabet[(n>>18)&63],alphabet[(n>>12)&63],i+1<bytes.length?alphabet[(n>>6)&63]:'=',i+2<bytes.length?alphabet[n&63]:'=');}
   return out.join('');
 }
+// This template is pasted into functions.exec and cannot import runtime modules.
+function managerOpsSend(tools, {hostId, threadId, prompt}) {
+  const message = {threadId, prompt};
+  if (hostId !== undefined) message.hostId = hostId;
+  return tools.mcp__codex_app__send_message_to_thread(message);
+}
+
 function managerOpsAssess(raw,target) {
   let value=raw?.structuredContent;
   if(!value&&Array.isArray(raw?.content)){
@@ -167,7 +174,7 @@ async function runManagerOperations({tools,nodeExecutable,pythonExecutable,runti
     return {status:'reconcile',stages,reasonCode:'CAPABILITY_UNKNOWN',nextAction:'inspect prepared attempt; no send'};
   let raw,outcome;
   const attemptId=prepared.resultRequestBase.attempt_id;
-  try {raw=await tools.mcp__codex_app__send_message_to_thread(hostRequest.arguments);outcome=managerOpsAssess(raw,hostRequest.arguments);}
+  try {raw=await managerOpsSend(tools, hostRequest.arguments);outcome=managerOpsAssess(raw,hostRequest.arguments);}
   catch(error){raw={hostException:String(error.message).slice(0,1000)};outcome='unknown';}
   stages.host={attemptId:String(attemptId).slice(0,128),outcome,authorizationRef:authorizationRef.slice(0,384)};
   try {stages.result=managerOpsProject(await bridge('result',{attemptId,outcome,raw,inputFingerprint:prepared.inputFingerprint}));}
@@ -234,7 +241,7 @@ async function runManagerDispatch({tools,nodeExecutable,pythonExecutable,runtime
     stages.claim=managerOpsProject(claim);
     if(claim.status!=='claimed'||claim.sendNow!==true)return {status:'reconcile',stages,sendNow:false};
     let raw;
-    try{raw=await tools.mcp__codex_app__send_message_to_thread(request.arguments);}
+    try{raw=await managerOpsSend(tools, request.arguments);}
     catch(error){raw={hostException:String(error.message).slice(0,1000)};}
     stages.host={attemptId,outcome:managerOpsAssess(raw,request.arguments),authorizationRef:authorizationRef.slice(0,384)};
     const result=await bridge('entry_result',{attemptId,inputFingerprint:prepared.inputFingerprint,raw});

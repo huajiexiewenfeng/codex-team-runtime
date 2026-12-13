@@ -19,11 +19,16 @@ async function testDependencies(root,entries){
  }
  return [...found];
 }
-export async function prepareWatchdogPackage({sourceRoot,packageRoot,homeRoot,agentSkillRoot}){
- sourceRoot=resolve(sourceRoot);packageRoot=resolve(packageRoot);homeRoot=resolve(homeRoot);agentSkillRoot=resolve(agentSkillRoot);await mkdir(packageRoot);
+async function packageLayout(sourceRoot,homeRoot){
  const testFiles=(await list(join(sourceRoot,'test'))).filter(p=>/^watchdog.*\.test\.mjs$/.test(p)).map(p=>'test/'+p);
  const files=[...new Set([...(await list(join(sourceRoot,'src'))).map(p=>'src/'+p),'package.json','scripts/watchdog-package-install.mjs',...(await list(join(sourceRoot,'scripts'))).filter(p=>/^watchdog-login-/.test(p)).map(p=>'scripts/'+p),...(await list(join(sourceRoot,'test'))).filter(p=>/^watchdog-login-.*\.ps1$/.test(p)).map(p=>'test/'+p),...testFiles,...await testDependencies(sourceRoot,testFiles.filter(p=>p!=='test/watchdog-install.test.mjs')),...(await list(join(sourceRoot,'docs'))).filter(p=>/^watchdog.*\.md$/.test(p)&&!p.includes('host-validation')).map(p=>'docs/'+p)])].sort();
  const runtimeFiles=await rows(sourceRoot,files),contentSha256=sha(JSON.stringify(runtimeFiles)),runtimeRoot=join(homeRoot,'runtimes/watchdog','watchdog-prod-20261116-'+contentSha256.slice(0,12)),controlRoot=join(homeRoot,'runtimes/watchdog/control-production');
+ return {runtimeFiles,contentSha256,runtimeRoot,controlRoot,testFiles};
+}
+export async function prepareWatchdogPackage({sourceRoot,packageRoot,homeRoot,agentSkillRoot}){
+ sourceRoot=resolve(sourceRoot);packageRoot=resolve(packageRoot);homeRoot=resolve(homeRoot);agentSkillRoot=resolve(agentSkillRoot);
+ const {runtimeFiles,contentSha256,runtimeRoot,controlRoot,testFiles}=await packageLayout(sourceRoot,homeRoot);
+ await mkdir(packageRoot);
  need(!await exists(runtimeRoot),'Version already exists; do not overwrite');const receiptPath=join(packageRoot,'install-receipt.json'),targets=[join(homeRoot,'skills/watchdog'),join(agentSkillRoot,'watchdog')],before=[];
  for(const target of targets){const s=await exists(target);need(!s||s.isDirectory()&&!s.isSymbolicLink(),'Unsafe prior Skill root');before.push({target,exists:!!s,files:s?await rows(target,await list(target)):[],backupPath:join(packageRoot,'before',String(before.length))});}
  for(const f of runtimeFiles)await newFile(join(packageRoot,'payload/runtime',f.path),await readFile(join(sourceRoot,f.path)));
@@ -40,9 +45,32 @@ export async function installWatchdogPackage(packageRoot,expected){const c=await
  const configPath=join(m.homeRoot,'config.toml'),config=await exists(configPath)?sha(await readFile(configPath)):null;
  const receipt={status:'preparing',manifestSha256:expected,runtimeRoot:m.runtimeRoot,controlRoot:m.controlRoot,skillTargets:m.before.map(b=>b.target),serviceStarted:false,teamRegistered:false,globalMcpChanged:false};const journal=()=>writeFile(c.receiptPath,JSON.stringify(receipt,null,2)+'\n');await journal();
  await mkdir(dirname(m.runtimeRoot),{recursive:true});await mkdir(m.runtimeRoot);for(const f of m.runtimeFiles)await newFile(join(m.runtimeRoot,f.path),await readFile(join(c.packageRoot,'payload/runtime',f.path)));await newFile(join(m.runtimeRoot,'INSTALL-MANIFEST.json'),await readFile(join(c.packageRoot,'manifest.json')));await checkRows(m.runtimeRoot,m.runtimeFiles);
- receipt.status='activating-skills';await journal();for(const b of m.before){if(b.exists){await checkRows(b.target,b.files,true);await mkdir(dirname(b.backupPath),{recursive:true});await rename(b.target,b.backupPath);}await mkdir(b.target);for(const f of m.skillFiles)await newFile(join(b.target,f.path),await readFile(join(c.packageRoot,'payload/skill',f.path)));await checkRows(b.target,m.skillFiles,true);}
  const testEnv={...process.env};delete testEnv.NODE_TEST_CONTEXT;
- const test=await exec(process.execPath,['--experimental-test-isolation=none','--test','--test-reporter=tap',...m.tests],{cwd:m.runtimeRoot,env:testEnv,encoding:'utf8',windowsHide:true,shell:false,timeout:60000,maxBuffer:2097152});await writeFile(join(c.packageRoot,'installed-tests.log'),test.stdout+'\n'+test.stderr);need(/# fail 0\b/.test(test.stdout),'Installed tests failed');for(const b of m.before)await checkRows(b.target,m.skillFiles,true);await checkRows(m.runtimeRoot,m.runtimeFiles);need(config===(await exists(configPath)?sha(await readFile(configPath)):null),'Global config drift');receipt.status='installed-offline-verified';receipt.tests={passed:Number(/# pass (\d+)/.exec(test.stdout)?.[1]),failed:0,files:m.tests,log:join(c.packageRoot,'installed-tests.log')};receipt.finishedAt=new Date().toISOString();await journal();return receipt;
+ const runTests=()=>exec(process.execPath,['--experimental-test-isolation=none','--test','--test-reporter=tap',...m.tests],{cwd:m.runtimeRoot,env:testEnv,encoding:'utf8',windowsHide:true,shell:false,timeout:60000,maxBuffer:2097152});
+ let test;try{test=await runTests();}catch(error){await writeFile(join(c.packageRoot,'installed-tests.log'),(error.stdout??'')+'\n'+(error.stderr??''));throw error;}
+ await writeFile(join(c.packageRoot,'installed-tests.log'),test.stdout+'\n'+test.stderr);need(/# fail 0\b/.test(test.stdout),'Installed tests failed');
+ receipt.status='activating-skills';await journal();for(const b of m.before){if(b.exists){await checkRows(b.target,b.files,true);await mkdir(dirname(b.backupPath),{recursive:true});await rename(b.target,b.backupPath);}await mkdir(b.target);for(const f of m.skillFiles)await newFile(join(b.target,f.path),await readFile(join(c.packageRoot,'payload/skill',f.path)));await checkRows(b.target,m.skillFiles,true);}
+ for(const b of m.before)await checkRows(b.target,m.skillFiles,true);await checkRows(m.runtimeRoot,m.runtimeFiles);need(config===(await exists(configPath)?sha(await readFile(configPath)):null),'Global config drift');receipt.status='installed-offline-verified';receipt.tests={passed:Number(/# pass (\d+)/.exec(test.stdout)?.[1]),failed:0,files:m.tests,log:join(c.packageRoot,'installed-tests.log')};receipt.finishedAt=new Date().toISOString();await journal();return receipt;
+}
+export async function ensureWatchdogPackage({sourceRoot,packageRoot,homeRoot,agentSkillRoot}){
+ const {runtimeRoot,runtimeFiles,contentSha256}=await packageLayout(sourceRoot,homeRoot);
+ if(!await exists(runtimeRoot)){
+  const prepared=await prepareWatchdogPackage({sourceRoot,packageRoot,homeRoot,agentSkillRoot});
+  return installWatchdogPackage(prepared.packageRoot,prepared.manifestSha256);
+ }
+ const manifestBytes=await readFile(join(runtimeRoot,'INSTALL-MANIFEST.json'));
+ const manifest=JSON.parse(manifestBytes);
+ const targets=[join(homeRoot,'skills/watchdog'),join(agentSkillRoot,'watchdog')];
+ need(manifest.runtimeRoot===runtimeRoot&&manifest.contentSha256===contentSha256&&JSON.stringify(manifest.runtimeFiles)===JSON.stringify(runtimeFiles),'Installed Watchdog manifest drift');
+ await checkRows(runtimeRoot,runtimeFiles);
+ for(const target of targets){
+  await checkRows(target,manifest.skillFiles,true);
+  const info=JSON.parse(await readFile(join(target,'runtime-root.json'),'utf8'));
+  need(info.runtimeRoot===runtimeRoot,'Watchdog skill points to a different version');
+  const receipt=JSON.parse(await readFile(info.receiptPath,'utf8'));
+  need(receipt.status==='installed-offline-verified'&&receipt.runtimeRoot===runtimeRoot&&receipt.manifestSha256===sha(manifestBytes),'Watchdog installation receipt mismatch');
+ }
+ return {status:'already-installed-verified',runtimeRoot};
 }
 export async function rollbackWatchdogPackage(packageRoot,expected){const c=await context(packageRoot,expected),{m}=c;need(!await exists(join(m.controlRoot,'service.lock')),'Stop this background service normally before code rollback; do not delete its lease');await checkRows(m.runtimeRoot,m.runtimeFiles);for(const b of m.before){await checkRows(b.target,m.skillFiles,true);if(b.exists)await checkRows(b.backupPath,b.files,true);}
  for(const [i,b] of m.before.entries()){const archive=join(c.packageRoot,'rolled-back-skill-'+i);need(!await exists(archive),'Rollback archive exists');await rename(b.target,archive);if(b.exists)await rename(b.backupPath,b.target);}return {status:'skill-entry-code-rollback',runtimeRetained:m.runtimeRoot,previousBundleRetained:true,monitoringRestored:false,newSidecarsRetained:true,businessStateRestored:false,note:'Prior bundle was installed but not running; do not load new sidecar schema with old runtime'};

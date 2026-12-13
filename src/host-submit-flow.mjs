@@ -12,7 +12,14 @@ export async function runFixedSubmission({notificationMode,request,noticeOperati
   catch(e){return {stage:'prepare',submission:'submitted',error:e.message,nextAction:'notice-status-by-operation-id',operationId:noticeOperationId};}
   if(prepared.status!=='ready_to_send'||prepared.sendNow!==true||prepared.replayed)return {stage:'prepare',submission:'submitted',result:prepared,nextAction:'inspect-notice-status-without-resend'};
   let result,raw;
-  try{raw=await send(prepared.hostRequest);result=await assess(raw,prepared.hostRequest);}
+  try {
+    // A prepared notice can come from an older host. Never forward its settings.
+    const {hostId, threadId, prompt} = prepared.hostRequest;
+    const message = {threadId, prompt};
+    if (hostId !== undefined) message.hostId = hostId;
+    raw = await send(message);
+    result = await assess(raw, prepared.hostRequest);
+  }
   catch(e){result={outcome:'unknown',evidence:{kind:'observation',ref:`host-flow:${prepared.attemptId}`,detail:`Host send or assessment failed: ${e.message}`}};}
   try{const recorded=await record({...common,action:'result',operation_id:noticeOperationId+'_result',attempt_id:prepared.attemptId,result});
     const nextAction=recorded.status!=='recorded'?'reconcile-same-attempt-no-resend':result.outcome==='accepted'?'await-manager-review':result.outcome==='policy-denied'?'stop-policy-denied':result.outcome==='transient-not-delivered'?'inspect-retry-policy':'reconcile-same-attempt-no-resend';

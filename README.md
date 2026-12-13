@@ -8,6 +8,31 @@ Skill-driven team coordination for Codex
 
 > 长期存在的是身份、状态与协作约定，不是永不停机的 Agent 循环。
 
+## 本机安装与升级
+
+从可信的 Git checkout 运行统一安装命令。升级时先将 checkout 更新到要安装的版本。
+需要 Python 3.11+、Node.js 22+ 和 Git。Node 不在 PATH 时可传 `--node <绝对路径>`。
+
+```sh
+python3 scripts/install-local.py
+```
+
+命令会生成独立的 Runtime 和 Python 虚拟环境、配置 `team_context` MCP、安装
+`manager-session`，并默认安装和离线验证独立的 Watchdog 运行包及技能。升级保留
+现有 Registry 路径和 Manager 技能的模型策略，原配置和技能保存在安装回执标出的
+备份目录。源码取自 checkout 中由 Git 跟踪的文件，包含这些文件的本地修改。
+
+向已有会话发消息时，运行时只传 `threadId`、`prompt` 和可选的 `hostId`。新建会话仍可按角色选择模型。
+为覆盖 Worker 直接调用 `send_message_to_thread` 的情况，安装器还会在目标 Codex 用户目录的
+`hooks.json` 中合并一条 PreToolUse 规则。它对该用户下所有该工具的调用生效，包括团队外的跨会话消息。
+在每台 Mac 或 Windows 机器的 Codex 设置 → Hooks（CLI 用 `/hooks`）审核并信任
+`Team Runtime: preserve recipient model and reasoning`。未信任时直发路径缺少强制过滤。
+如果只更新了 Manager 操作包，需运行上面的统一安装命令才能安装这条规则。
+
+重启 Codex 以让旧 MCP 连接使用新版本。Watchdog 后台进程和团队接入仍通过
+[Watchdog 部署流程](docs/watchdog-background-production-20261116.md)管理。
+已在运行的 Watchdog 进程会继续使用原版本，直到操作者正常停止并用新版启动。
+
 ## 本次升级 · 从桌面打开「我的团队总工作台」
 
 **双击「我的团队总工作台」会按需启动后端，然后打开浏览器。** 在 Windows 上配置好团队清单和桌面快捷方式后，就可以从同一个入口查看各团队正在推进的目标、最近完成的工作和当前卡点。

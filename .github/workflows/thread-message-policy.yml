@@ -1,0 +1,21 @@
+name: Thread message policy
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  regression:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python test/thread_message_install.py
+      - run: node --test test/thread-message-policy.test.mjs test/worker-structured.test.mjs test/manager-shell-compat.test.mjs test/submission-notice.test.mjs

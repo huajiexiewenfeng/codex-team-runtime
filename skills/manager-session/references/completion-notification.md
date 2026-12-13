@@ -193,8 +193,9 @@ restriction before any send. This is a handoff rule, not a new cross-channel loc
 
 ## Host review boundary and precise reconsideration
 
-The current native sender accepts hostId/threadId/prompt and optional model/thinking;
-it has no verified team-grant input. Do not invent such an argument or represent a
+Send only threadId, prompt and optional hostId. Omit model, thinking and reasoning
+overrides on every attempt so the recipient keeps its settings. The native sender
+has no verified team-grant input. Do not invent such an argument or represent a
 Registry field, notice hash or prompt heading as host authentication. Skill changes
 can preserve evidence but cannot ensure what the reviewer sees or prevent misjudgment.
 
