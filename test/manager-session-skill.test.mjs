@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { run } from '../skills/manager-session/scripts/status.mjs';
 import { demoState } from '../src/demo.mjs';
-import { snapshot } from '../src/runtime.mjs';
+import { progressSummary } from '../src/progress-summary.mjs';
+import { evolve, snapshot } from '../src/runtime.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const asOf = '2026-09-05T01:00:00.000Z';
 async function fixture(t) {
@@ -114,4 +115,44 @@ test('formal Manager receipt and decision route through one supervision entry', 
   assert.match(managerEntry, /runManagerReviewStage.*phase: 'receive'.*After independent review.*separate invocation.*phase: 'decision'.*managerDecisionConfirmed: true.*record_decision/);
   assert.match(managerEntry, /receive-submission.*verified older installations.*exact original operation/);
   assert.match(managerEntry, /unknown outcome, partial effect or conflict: stop and reconcile.*Never automatically fall back.*or resend/);
+});
+
+test('Manager review registers receipt before assessment and records formed dispositions this turn', async () => {
+  const guide = await readFile(join(root, 'skills/manager-session/references/manager-supervision.md'), 'utf8');
+  assert.match(guide, /same turn.*substantive assessment/);
+  assert.match(guide, /recover any existing review first.*do not repeat receipt/);
+  assert.match(guide, /before ending that turn/);
+  assert.match(guide, /Status questions and read-only reminders alone do not start review/);
+});
+
+test('Manager dependency fallback remains traceable without changing state or Watchdog reminders', async () => {
+  const guide = await readFile(join(root, 'skills/manager-session/references/manager-supervision.md'), 'utf8');
+  assert.match(guide, /existing handoff.*exact task\/submission.*who.*what.*resum/);
+  assert.match(guide, /preserve actual state/);
+  assert.match(guide, /Existing Watchdog reminders remain unchanged/);
+});
+
+test('review block reason is readable and unblock resumes the same submission and review', () => {
+  let state = demoState();
+  const current = () => progressSummary(state, 'T-2').tasks[0];
+  const original = current();
+  assert.equal(original.status, 'reviewing');
+  const apply = (type, summary, at) => {
+    state = evolve(state, { id: 'review-resume-' + type, type, actor: 'manager', at,
+      source: { kind: 'fixture', ref: 'review-dependency' }, roundId: 'round-demo', taskId: 'T-2', summary }, state.version);
+  };
+  const reason = 'Integration owner must provide host result; resume on matching artifact evidence';
+  apply('block', reason, '2026-09-05T01:01:00.000Z');
+  const blocked = current();
+  assert.equal(blocked.status, 'blocked');
+  assert.equal(blocked.managerBlocker.reason, reason);
+  assert.equal(blocked.latestSubmission.id, original.latestSubmission.id);
+  assert.equal(blocked.latestReview.id, original.latestReview.id);
+  apply('unblock', 'Matching artifact evidence received', '2026-09-05T01:02:00.000Z');
+  const beforeRead = structuredClone(state), resumed = current();
+  assert.equal(resumed.status, 'reviewing');
+  assert.equal(resumed.managerBlocker, null);
+  assert.deepEqual(resumed.latestSubmission, original.latestSubmission);
+  assert.deepEqual(resumed.latestReview, original.latestReview);
+  assert.deepEqual(state, beforeRead);
 });

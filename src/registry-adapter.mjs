@@ -35,6 +35,7 @@ export function adaptRegistryRequest(request) {
 }
 
 async function main() {
+ process.stdin.setEncoding('utf8');
  let input = '';
  for await (const chunk of process.stdin) input += chunk;
  const {statePath,...request}=JSON.parse(input);

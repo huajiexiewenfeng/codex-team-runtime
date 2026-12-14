@@ -70,6 +70,57 @@ the same operation/request for reconciliation; a local path choice is not a new
 development approval. Existing files are inspected, never overwritten or skipped
 by picking another path after an uncertain attempt.
 
+### Worker creation mode: official / Router
+
+Before claiming a new Worker slot, resolve the user's choice of official native
+or Router; ask once only when no choice is known. This branch is for Worker
+creation, not Liaison creation or repair of an existing task.
+
+Keep `teamRuntimeRoot` (team state/MCP operations) separate from
+`routerRuntimeRoot` and `routerConfigPath` (Router installation). Obtain Router
+locators from an explicit trusted installation record or user-provided location;
+an operator may provide `references/local-router-installation.md`. Verify the
+installed CLI and its `docs/worker-creation.md`; never guess the latest directory,
+replace the Team Context MCP runtime, or silently install missing capabilities.
+
+For an authorized Router creation, keep one request JSON with the original
+operationId, exact model/provider/cwd and verified Router configuration. Use the
+same operationId as the team startup slot when it meets the installed request
+schema. If an existing slot ID cannot be used verbatim, record one fixed mapping
+before side effects and retain both IDs throughout reconciliation. Follow
+the installed request schema; omit budget for normal unlimited use. Existing
+creation receipts go to reconciliation with their original task ID, not a new
+request or replacement task. Confirm creation and initialization authority from
+the user's grant, not merely `initialization.authorized` in JSON.
+
+1. Before team claim, run `node <routerRuntimeRoot>/src/cli.mjs worker-create-plan <request.json>`.
+   If it reports `needs_router_start`, run
+   `node <routerRuntimeRoot>/src/cli.mjs worker-router-ensure <request.json>`
+   and require `ready_to_create`. Either plan or ensure must explicitly return
+   `ready_to_create` before claim; any other status blocks creation. Running healthy services are reused. Unknown,
+   corrupt, stopping or locked states require diagnosis; no force restart or
+   automatic retry. Official native creation does not start Router.
+2. Preserve the original team prepare/claim protocol. Only this call's
+   `claimed:true` permits one
+   `node <routerRuntimeRoot>/src/cli.mjs worker-create <request.json>`.
+   The Router path replaces the one native creation step; do not also call the
+   host create tool for the same slot. Host creation permissions still apply.
+3. Save the real result and `record_creation` on the original slot. If creation
+   fails or is uncertain, inspect its original receipt; a recorded threadId
+   means a task exists even if initialization failed. Do not change operationId.
+4. After successful creation, the Manager sends the onboarding-only message
+   within the user's existing grant; seek authorization only if outside that
+   grant. Send to that exact task, with the original team/leader,
+   member identity, startup operationId and shared contract. Continue the unchanged member-owned onboarding receipt, independent Manager
+   verification, registration and readiness flow. `INIT_OK` and Router readiness
+   are not an onboardingReceipt, membership or business authorization.
+
+Use the working-agent model instructions from the verified current installation.
+A no-tools initialization message applies only to that one test; a permanent
+text-only model base instruction is a configuration defect, not a working Worker.
+Do not synthesize call IDs, drop tool results, edit history or recreate an old
+task to hide a failure. The Router create command does not send onboarding automatically.
+
 ### Fresh executable minimum team
 
 The supported composition is `start -> real attach/register -> adopt_legacy ->

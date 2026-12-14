@@ -90,7 +90,7 @@ def create_server(
     )
     team_registry = cast(TeamRegistry, registry) if registry_mode else None
 
-    server = MCPServer(name="codex-team-context", version="0.1.0", instructions=None)
+    server = MCPServer(name="codex-team-context", version="0.2.0", instructions=None)
 
     @server.tool(
         name="team_context.read",
