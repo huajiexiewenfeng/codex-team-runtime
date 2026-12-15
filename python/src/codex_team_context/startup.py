@@ -309,6 +309,13 @@ class StartupLedger:
                        and self.registry._effective_onboarding_status(registry, team, m, leader) != "ready"]
             stage = "confirm_readiness" if pending else "ready_for_admission"
             next_action = "own_reads_then_manager_confirm" if pending else "check_normal_dispatch_gates"
+        from .dynamic_pool import Pool, reserved_id
+        if team and member is None and reserved_id(op["request"]["member_id"]):
+            pool = Pool(self.registry.registry_path, registry, team)
+            if op["request"]["operation_id"] in pool.released:
+                stage, next_action = "reservation_released", "none"
+            elif stage == "register_member":
+                next_action = "register_dynamic"
         return copy_json({"operationId": op["request"]["operation_id"], "teamId": op["request"]["team_id"],
                           "memberId": op["request"]["member_id"], "role": op["request"]["role"],
                           "statePath": op["request"]["state_path"], "manager": op["manager"],
@@ -341,6 +348,13 @@ class StartupLedger:
             owner = actor if op is None else _identity(op["manager"])
             with state_locked(Path(original["state_path"])):
                 state, team, members, leader = self._source(registry, original, owner, op)
+                if action != "plan":
+                    from .dynamic_pool import Pool, reserved_id
+                    if reserved_id(original["member_id"]):
+                        if not team or state.get("registry", {}).get("phase") != "active":
+                            _fail("TEAM_NOT_LINKED", "Dynamic creation needs an active linked Registry")
+                        pool = Pool(self.registry.registry_path, registry, team)
+                        pool.check_startup(original)
                 if op is None:
                     if any(x["request"]["team_id"] == request["team_id"] and x["request"]["member_id"] == request["member_id"] for x in ledger["operations"]):
                         _fail("SLOT_CONFLICT", "Member already has an original startup operation")

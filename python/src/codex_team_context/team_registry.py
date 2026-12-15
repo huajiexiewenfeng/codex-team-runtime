@@ -230,11 +230,14 @@ class TeamRegistry:
         self, actor_host_id: str, actor_thread_id: str, request: dict[str, Any]
     ) -> dict[str, Any]:
         actor_host_id, actor_thread_id = _caller(actor_host_id, actor_thread_id)
-        action, operation_id = self._request_header(request)
-        # Validate all revision-independent structure and scalar types before
-        # replay comparison.  In particular, JSON booleans/floats must not be
-        # accepted as the integer in a historical request by Python equality.
-        self._validate_request(request, action)
+        from .dynamic_pool import Pool, is_pool_request, reserved_id, validate
+        pool_request = is_pool_request(request)
+        if pool_request:
+            validate(request)
+            action = request["action"]
+        else:
+            action, _ = self._request_header(request)
+            self._validate_request(request, action)
 
         if action == "adopt_legacy":
             from .adoption import adopt
@@ -243,7 +246,23 @@ class TeamRegistry:
             )
 
         def mutation(registry: Any) -> tuple[dict[str, Any], bool]:
-            registry = self._validated(registry)
+            if pool_request:
+                team = self._team(registry, request["team_id"])
+                self._require_manager(team, actor_host_id, actor_thread_id)
+                pool = Pool(self.registry_path, registry, team)
+                if action == "release_dynamic" and "runtime" in team:
+                    pool.check_release(self, registry, request)
+                if action != "register_dynamic":
+                    return pool.change(request), False
+                registration = pool.registration(request)
+                if "runtime" in team:
+                    pool.check_candidate(self, registry, request)
+                self._validate_request(registration, "register_member")
+                return apply_registry(registry, registration)
+            return apply_registry(registry, request)
+
+        def apply_registry(registry: Any, request: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+            action, operation_id = self._request_header(request)
             previous = next(
                 (operation for operation in registry["operations"]
                  if operation["operationId"] == operation_id),
@@ -263,6 +282,8 @@ class TeamRegistry:
                 if request["expected_revision"] != team["revision"]:
                     _fail("REVISION_CONFLICT", "expected_revision does not match team revision")
                 if action == "register_member":
+                    if not pool_request and reserved_id(request["member_id"]):
+                        _fail("POOL_REGISTRATION_REQUIRED", "Use register_dynamic with a live reservation")
                     result = self._register_member(registry, team, request)
                 elif action == "confirm_ready":
                     result = self._confirm_ready(registry, team, request)

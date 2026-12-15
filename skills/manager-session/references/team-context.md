@@ -31,7 +31,7 @@ For manage/startup, `reason` belongs beside actor fields and `request`, not insi
 Do not retry a successful operation merely to add this field, relabel historical
 unknown events, or claim that an agent-declared reason proves recall effectiveness.
 
-On first onboarding, foreground team continuation/context loss, before delivery,
+On first onboarding, foreground team continuation/context loss, before team delivery,
 receipt or acceptance, and before coordination when identity/rules are stale or
 conflicting, call `team_context.read` with the verified current hostId/threadId.
 Use operations.md's identity cross-check; a title, MCP connection session ID,
@@ -60,6 +60,20 @@ identity, current work and authorization before contacting any of them.
   a leader, claim delivery, or repeatedly message; ask for human direction when
   the next action requires the leader. Registry reads do not check native online
   status, so a stored active leader is not proof of availability.
+
+## Local design recovery
+
+For an established Manager resuming design discussion, locate the agreed note
+from the current conversation or its handoff. Never guess from a filename.
+If the reference is lost, continue from reliable context and ask only for a
+missing decision or location that matters. Read the opening and relevant
+sections first, then earlier tradeoffs or design HTML only on demand.
+
+Keep the local Markdown and HTML out of shared Wiki imports, indexes and
+artifact lists unless explicitly authorized for sharing. Pass only relevant
+decisions and shared constraints within the recipient's authorization.
+Notes preserve context. They grant no execution rights and cannot replace
+team recovery. Resuming discussion alone initiates no team operations.
 
 ## Foreground Manager recovery
 
@@ -106,6 +120,11 @@ First bootstrap needs explicit user-authorized activation,
 verified current Manager identity and its authorization reference. A reference is
 a record of permission checked outside MCP, not authentication performed by MCP.
 
+For a [dynamic Worker](dynamic-pool.md), first verify Registry pool membership
+or reserve a slot. Use its exact reservation and member IDs for startup.
+Register through `register_dynamic` at step 2. Other onboarding gates still apply.
+Never reclassify a legacy member by title.
+
 For a user-authorized formal member:
 
 1. Manager prepares the original startup slot and claims once before new native
@@ -145,7 +164,10 @@ is not a safe retry. Do not retry a version conflict blindly.
 
 - Manager owns team membership, scope, coordination and independent review/
   acceptance; Worker completion is a cue to inspect actual evidence.
-- Worker stays within its assignment and owns its evidence. Before delivery,
+- A member's role persists across tasks. Apply [direct Worker requests](operations.md#direct-requests-to-a-worker)
+  before treating a user message as team work. Membership does not assign a
+  Manager to an independent request. Team submission duties cover formal work only.
+- Worker stays within its assignment and owns its evidence. Before team delivery,
   recover own/team/leader context and follow [completion notification](completion-notification.md):
   save evidence and proactively notify the exact Manager at agreed stage checkpoints.
   Formal own-member submissions use operations.md's **Submission notices**;

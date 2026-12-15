@@ -425,7 +425,7 @@ export function createWorkbench({
     view: "overview",
     executionDetails: false,
     overviewSelection: "",
-    dateMode: "common",
+    dateMode: "all",
     from: "",
     to: "",
     teamId: "",
@@ -441,6 +441,11 @@ export function createWorkbench({
   };
   const token =
     new URLSearchParams(location.hash.replace(/^#/, "")).get("token") || "";
+  const urlScope = new URLSearchParams(location.hash.replace(/^#/, ""));
+  if (["all", "common", "day"].includes(urlScope.get("dateMode"))) state.dateMode = urlScope.get("dateMode");
+  if (state.dateMode === "day" && /^\d{4}-\d{2}-\d{2}$/.test(urlScope.get("date") ?? "")) state.date = urlScope.get("date");
+  else if (state.dateMode === "day") state.dateMode = "all";
+  state.teamId = urlScope.get("team") ?? "";
   let refreshVersion = 0,
     watchVersion = 0,
     refreshing = false,
@@ -561,7 +566,7 @@ export function createWorkbench({
     el("role").value = state.role;
     el("date").value = state.date;
     el("all-dates")?.classList.toggle("active", state.dateMode === "all");
-    el("stamp").textContent = "数据截至 " + formatTime(state.data.asOf);
+    el("stamp").textContent = "工作台快照 " + formatTime(state.data.asOf);
     noticePresentation.update();
     const filters = el("filters");
     if (filters.closest?.(".wd-filter-slot")) el("content").before(filters);
@@ -834,6 +839,11 @@ export function createWorkbench({
     }
   }
   function changed() {
+    const params = new URLSearchParams(location.hash.replace(/^#/, ""));
+    params.set("dateMode", state.dateMode);
+    if(state.date) params.set("date", state.date); else params.delete("date");
+    if(state.teamId) params.set("team", state.teamId); else params.delete("team");
+    location.hash = "#" + params;
     if(state.dateMode==="common")updateCommonRange();
     state.page=1;
     state.spanPage=1;
@@ -944,7 +954,7 @@ export function createWorkbench({
   });
   el("clear").addEventListener("click", () => {
     if (state.view === "watchdog") state.taskId = "";
-    else Object.assign(state, { teamId: "", taskId: "", role: "", date: "" });
+    else Object.assign(state, { teamId: "", taskId: "", role: "", date: "", dateMode: "all", from: "", to: "" });
     changed();
   });
   el("filters").addEventListener("submit", (e) => e.preventDefault());
@@ -1146,6 +1156,13 @@ function bars(rows, key, field, title) {
     "</section>"
   );
 }
+export function metricFreshness(team, snapshotAsOf, kind = "tokens") {
+  const m = team.metrics;
+  if(!m || m.status === "unavailable") return {asOf:null, label:"指标缺失"};
+  const asOf = kind === "mcp" ? (m.mcp?.asOf ?? m.asOf) : m.asOf;
+  const overdue = Number.isFinite(Date.parse(asOf)) && Date.parse(snapshotAsOf)-Date.parse(asOf)>86400000;
+  return {asOf:asOf ?? null, label:[overdue ? "逾期" : asOf ? "已更新" : "截止未知", m.coverage === "partial" ? "部分覆盖" : "覆盖未核实"].join(" · ")};
+}
 export function renderMetrics(data, scope, state, kind) {
   const rows =
       scope.dateMode === "common" && !scope.from
@@ -1211,7 +1228,7 @@ export function renderMetrics(data, scope, state, kind) {
     (missingTeams.length
       ? " " + missingTeams.length + " 个团队尚无可用指标。"
       : "") +
-    '</p><div class="kpis">' +
+    '</p>' + table(["团队","指标截至","采集状态"], activeTeams.map(t => {const f = metricFreshness(t, data.asOf, kind);return [esc(t.name),esc(f.asOf ? formatTime(f.asOf) : "未知"),esc(f.label)];})) + '<div class="kpis">' +
     fields
       .map(([field, title]) => {
         const total = metricSummary(rows, field);
@@ -1732,6 +1749,17 @@ function overviewRow(entry, item, kind, selected) {
     "</span></span></button></article>"
   );
 }
+export function renderPool(pool) {
+  if (pool === undefined) return "";
+  if (!pool) return '<p class="note">动态池状态未知</p>';
+  const line = "动态池 " + pool.size + " / " + pool.maxDynamicWorkers +
+    " · 忙碌 " + pool.busy + " · 台账空闲 " + pool.idle +
+    (pool.held ? " · 待核实 " + pool.held : "") +
+    " · 创建预留 " + pool.reserved + " · 可新增 " + pool.available;
+  return '<p class="note" title="台账空闲仅指无已知占用，派工前仍需核实宿主和直接委托">' +
+    esc(line) + "</p>";
+}
+
 function overviewTeam(entry, selected) {
   const { team, report, goals, rounds, history } = entry;
   if (entry.loadingOnly) {
@@ -1764,7 +1792,9 @@ function overviewTeam(entry, selected) {
     esc(team.name ?? team.id) +
     "</strong><small>" +
     esc(description) +
-    '</small></span></summary><div class="team-group-body"><div class="team-manager">' +
+    '</small></span></summary><div class="team-group-body">' +
+    (entry.previousData || team.available === false ? "" : renderPool(team.dynamicPool)) +
+    '<div class="team-manager">' +
     managerLink(team.managerThreadId) +
     "</div>" +
     (team.available === false

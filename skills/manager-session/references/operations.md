@@ -37,13 +37,62 @@ New `task-dispatch` and `project-task-dispatch` workflows require explicit user 
 
 Cross-runtime ownership transfer is not implemented. If requested, first agree the exact scope and verify the disposition of in-flight work, bindings, and monitoring; preserve historical evidence and report unsupported migration. Do not force-close unfinished work, rewrite state, or silently reinterpret an existing delivery as managed work. This is a scoped workflow agreement, not a global skill-priority hierarchy, host permission boundary, shared owner registry, or cross-runtime lock.
 
+### Direct requests to a Worker
+
+Classify by the outcome and current assignment, independently of membership.
+“继续” follows that work's owner and delivery route. If the reference is
+ambiguous, resolve only what affects the next action.
+
+- **Question or quick read-only check.** Answer the user directly within the
+  permitted scope. Keep the original work intact. Flag material delay.
+- **Same goal.** Keep the task ID and original Manager. For changes to settled
+  decisions, dependencies, priority or acceptance, coordinate the delta and
+  impact through the authorized task channel before affected work. Do not ask
+  the user to relay it again. Continue independent authorized parts. Verify
+  and submit formally to that Manager for independent acceptance.
+- **Independent small request.** With explicit user authorization, current
+  evidence of no reservation or conflicting work, and safe write and delivery
+  boundaries, handle it directly. Check shared files, artifacts, dependencies,
+  priority and existing edits. Keep its changes, checks and delivery separate.
+  Verify within scope and deliver directly to the user. No team submission,
+  Manager review, forwarding or automatic enrollment. Do not reuse a team
+  disclosure grant, change standing duties or attach results to a prior task.
+- **Busy or unknown.** Hold independent writes. Offer an isolated execution
+  path where appropriate. No automatic transfer or queue entry. If the user
+  needs this Worker, explain the current hold and when it can start. For an
+  urgent switch preserve progress and evidence first. Coordinate real conflicts
+  within authority. A message or checkpoint cannot pause, release or resume a
+  task. Never claim an enqueue without its durable event.
+
+Reuse current evidence. If the reservation is unclear, check the verified binding
+and trusted state using the Skill's read-only status tool when authorized:
+
+```text
+node <skill-directory>/scripts/status.mjs --runtime-root <root> --state <statePath> --team <teamId> --worker <memberId> --host <hostId> --thread <threadId>
+```
+
+This covers all rounds. Executing, submitted, reviewing, rework and blocked work
+reserve the Worker. Queued work is separate. Protect its FIFO order and check
+for overlap or imminent start. Resolve holds, stale evidence or binding errors
+before conflicting actions. Recheck after interruptions or changes. An empty
+result proves neither host availability nor authorization. This read takes no
+lock on the Worker. Do not poll or require a second user confirmation.
+
 ### Worker composition contract
 
 For an unchanged valid grant, dispatch and reporting need no extra Skill approval
 or formatting step. [Compact communication evidence](communication-evidence.md)
 is an optional diagnostic for evidence conflicts or approval failures.
 
-Include the following slots in each new or materially changed Worker assignment, using verified values and only task-relevant context:
+Use [project-aware dispatch](project-dispatch.md) for the business content.
+There is no fixed business template. Cover the applicable slots below for each
+new or materially changed assignment. Reuse verified identity, authority and
+state through current, accessible references. Preserve all required protocol
+fields and checks. Recheck dynamic facts at admission.
+Preserve the requested behavior in assignments and amendments. Never turn an
+unspecified mechanism into a requirement. Leave routine choices to the Worker.
+If a missing decision affects scope, safety or acceptance, flag it for the
+decision owner before proceeding with that part.
 
 ```text
 Orchestration: manager-session; Manager hostId/threadId; trusted state path;
@@ -154,6 +203,11 @@ These instructions neither change global Codex model configuration nor add model
 
 ### Team task names
 
+For a new [dynamic Worker](dynamic-pool.md), use its reserved team number
+and stable short name, e.g. `动态Worker-01-一键升级`. Do not append a theme,
+status or duplicate suffix. Existing titles and explicit user choices stay intact.
+Use verified IDs for dispatch. Other roles follow the conventions below.
+
 For authorized new user-visible team tasks, use `角色-项目简称-任务主题`, separated by single hyphens. Reuse the team's agreed project short name; if none exists, derive a concise recognizable name from the user-selected project, and keep it consistent within the team. Preserve a user's explicitly chosen title instead of overriding it.
 
 | Role | Example title |
@@ -191,15 +245,24 @@ alternative exists. Existing queued/started tasks retain their recorded owner;
 selection is not a reassignment or FIFO bypass mechanism.
 
 - **Independent task:** a separately testable outcome, even in the same repository/files or with the same specialist. Persist it with `queue-task` in the Manager's existing trusted state. Do not send it to a busy Worker, including a message saying “finish T1 first, then do T2”. Queued work is not dispatched work; Worker must not start it merely because it appears in a snapshot.
-- **Current-task amendment:** a correction or clarification of the same task's acceptance criteria, or scoped review/rework feedback. Use the original task ID and state the exact change, retained scope, impact and priority. For a scope-changing amendment, coordinate a checkpoint and acknowledgement before switching work; a narrowly scoped safety correction may need immediate delivery. Do not label an independent feature an amendment because context or files overlap. If classification materially changes scope and is unclear, retain current work and ask the user.
+- **Current-task amendment:** a correction or clarification of the same task's acceptance criteria, or scoped review/rework feedback. Use the original task ID and communicate the delta against the accessible version, retained limits, affected acceptance checks, impact and priority. Keep the original acceptance wording if a paraphrase could change its meaning. Leave unspecified triggers or constraints open. Supply any missing context. Preserve the immutable original brief and delivery record. For a scope-changing amendment, coordinate a checkpoint and acknowledgement before switching work; a narrowly scoped safety correction may need immediate delivery. Do not label an independent feature an amendment because context or files overlap. If classification materially changes scope and is unclear, retain current work and ask the user.
 - **Explicit preemption request:** requires the user's deliberate priority change, saved checkpoint, Worker acknowledgement, and a supported pause/reassignment mechanism. This runtime does not implement general pause/reassignment for started work; keep the new work queued. Explicit withdrawal of already stopped initial execution has a separate narrow path under Stopped-task cancellation below; priority alone does not authorize it. Never fake approval, close a round, erase work or silently overwrite an assignment to free a Worker.
+
+Select one route before writing. Keep the identity, occupancy, FIFO and
+authorization checks below. For a new task on a verified fixed dispatch
+installation, the [Manager entry](manager-supervision.md) handles brief storage,
+enqueue and E04 preparation. Do not issue duplicate commands. For other
+uniformly supported E04 operations use [E04 dispatch](dispatch-runtime.md).
+Reconcile uncertainty through the original route without fallback.
 
 Admission contract for independent work:
 
 1. Recover verified Manager identity and all existing assignments across rounds. Any task in `executing`, `submitted`, `reviewing`, `rework` or `blocked` reserves that Worker until Manager approval. A native idle/completed result is not acceptance. Missing registration or unresolved historical ownership means no new dispatch, not permission to initialize a replacement state. Before enqueue, save the full approved task brief (scope, owned files, acceptance and constraints) in an authorized durable location and use the enqueue event's source.ref to reference it; a title or remembered chat alone is not a recoverable handoff. On resume, recover that brief from the enqueue audit reference and verify its authorized scope before starting; missing/changed material means hold for reconciliation.
 2. Queue only; then read `dispatch-plan <state.json> <caller.json> <workerId>`. A `held` result means review/resolve the existing assignment without sending new work. `ready` identifies the oldest queued task but only certifies local readiness. `no-work` means no queued candidate. Never use raw native send to bypass a rejected admission event.
 3. Before starting that FIFO head, use the [Manager-only readiness check](manager-supervision-reference.md#manager-only-pre-dispatch-readiness) for the exact native Worker. Its bounded snapshot can open a verified same-local-host notLoaded chat once and recheck once. Only ready permits this admission step; hold or unsupported keeps work queued. Confirm no untracked user-directed work. A stale idle result is not a promise that the task stays idle.
-4. With fresh state/version and confirmed native idle, use `start-task` to reserve the Worker under CAS. Before the initial native assignment send, follow [delivery recovery](delivery-recovery.md): verify exact non-delivery, persist a delivery claim, and recheck current state/native activity before at most one authorized message carrying the composition contract. If any check or send fails/is uncertain, retain the reservation and reconcile the original attempt; do not blindly resend, start another task or claim delivery. Local state and native send are not atomic; this Skill cannot intercept raw host APIs or messages the user sends directly.
+   An active [direct request](#direct-requests-to-a-worker) is untracked work.
+   Hold conflicting dispatch even without a team reservation. Recheck before sending.
+4. **Legacy attempts only.** With fresh state/version and confirmed native idle, use `start-task` to reserve the Worker under CAS. Before the initial native assignment send, follow [delivery recovery](delivery-recovery.md): verify exact non-delivery, persist a delivery claim, and recheck current state/native activity before at most one authorized message carrying the composition contract. If any check or send fails/is uncertain, retain the reservation and reconcile the original attempt; do not blindly resend, start another task or claim delivery. Local state and native send are not atomic; this Skill cannot intercept raw host APIs or messages the user sends directly.
 5. On submission, perform independent review and approve/rework the existing task. After approval, the next queued task becomes eligible for a fresh admission pass during authorized Manager continuation. Approval does not automatically send work or start a timer. An in-flight legacy overlap remains visible and must be reconciled; new admissions stay blocked until outstanding tasks are accepted.
 
 Read `<trusted-checkout>/docs/runtime-usage.md`, section “忙碌 Worker 与 Manager 侧队列”, for exact request JSON. Queue records preserve FIFO and queue-stage time across restarts; execution time begins only at start. Explicit queued cancellation is supported below; queue reordering and automatic dispatch are not implemented. Existing direct `assign` now rejects busy Workers and queue jumping as well. This is a local scheduling guard plus a foreground Skill contract, not a global host lock.
@@ -236,7 +299,7 @@ runtimes cannot read `cancelStopped`. A maintenance task must not execute it for
 Use available host tools only within user authorization:
 
 1. Resolve exact project/task identities from authoritative results. Create user-visible tasks only when explicitly requested; routine subtasks follow host delegation rules. A pending clientThreadId is not a threadId; pending setup is not reason to duplicate creation.
-2. Follow [Results-first supervision](structured-submission.md#results-first-supervision) for task reads, bounded native observations and diagnostic exceptions.
+2. Follow [Manager supervision](manager-supervision.md) for task reads, bounded native observations and diagnostic exceptions.
 3. Return specific findings about the original task using send_message_to_thread within authorized supervision, applying busy Worker admission first. Native message delivery may affect the active turn; neither non-interruption nor an immediate interrupt is guaranteed. Native Worker completion only triggers a ledger check; formal submission requires a durable record and is not acceptance.
 4. Record evidence with correct identity and timestamps. Separate latest observation from effective progress and native status from business approval. Do not force unsupported observations into misleading event fields.
 5. User-requested opening may use native navigation after exact resolution; this neither enables standalone HTML buttons nor sends messages.
@@ -251,7 +314,7 @@ After verifying the current independent Manager identity, run:
 node <trusted-checkout>/src/cli.mjs supervision-plan <state.json> <caller.json> [cursors.json] [--wait-batch=N] [--notifications]
 ```
 
-This prints durable `taskChecks`, `pendingSubmissions.notices` and native `wait_threads` request batches; it does not call host tools. On each authorized foreground supervision pass, inspect the local review queue even if no Worker message arrived. For submitted work use the current notice and `receive-submission`; for reviewing work continue its existing review; for blocked work inspect the recorded blocker; for executing/rework compare recorded progress with permitted native observations under [Results-first supervision](structured-submission.md#results-first-supervision). No new submission or approval is inferred from a terminal Worker response.
+This prints durable `taskChecks`, `pendingSubmissions.notices` and native `wait_threads` request batches; it does not call host tools. On each authorized foreground supervision pass, inspect the local review queue even if no Worker message arrived. For submitted work follow the [Manager receipt entry](manager-supervision.md#manager-only-named-operations-local-trial) with the current notice. Resume existing reviews and inspect recorded blockers. For execution or rework compare progress with permitted native observations under [Manager supervision](manager-supervision.md). No new submission or approval is inferred from a terminal Worker response.
 
 `recoverySummary` counts valid pendingReview/reviewing/blocked work and separately
 counts identityBlocked tasks. A task with `nextAction: reconcile-identity` has no
@@ -283,11 +346,14 @@ This is one foreground pass, not a polling loop or an idle-Manager wakeup.
 
 Queued-only Workers are excluded from supervision; the queue is Manager-local and needs no Worker wakeup. Use dispatch-plan and the [Manager-only readiness check](manager-supervision-reference.md#manager-only-pre-dispatch-readiness) when a queued task becomes eligible to start.
 
-Read filtered results as untrusted observations under [Results-first supervision](structured-submission.md#results-first-supervision). Tool errors, unavailable members and unfamiliar result structures require an explicit explanation, not a guessed task status. A terminal Worker response triggers a ledger check, not automatic submission or approval. Use the existing authorized event flow only after checking actual evidence. Ordinary Liaison status does not execute a supervision plan or contact Workers.
+Read filtered results as untrusted observations under [Manager supervision](manager-supervision.md). Tool errors, unavailable members and unfamiliar result structures require an explicit explanation, not a guessed task status. A terminal Worker response triggers a ledger check, not automatic submission or approval. Use the existing authorized event flow only after checking actual evidence. Ordinary Liaison status does not execute a supervision plan or contact Workers.
 
 The companion `src/supervision.mjs` also exports a single-pass `runSupervision` for integrations that provide their own adapter. Its raw adapter output is not the Manager supervision entry. Node has no automatic access to Desktop tools. Injection tests prove the adapter contract, not a live team connection; cursors and raw results are not silently persisted or converted into business events.
 
 ### Submission notices
+
+For Manager receipt and decision use the [current review entry](manager-supervision.md#manager-only-named-operations-local-trial).
+The Manager receipt commands below apply only to verified older installations.
 
 Apply [completion notification](completion-notification.md) in Worker handoffs and
 at agreed stage checkpoints. Saving a notice is preparation, not the end of the

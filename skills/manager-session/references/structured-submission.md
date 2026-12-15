@@ -8,6 +8,11 @@ When authorized to contact an existing thread, send only threadId, prompt and op
 
 Worker submits taskId, summary, files, verification (command/outcome/evidenceRef), artifacts (path/sha256/verification/evidenceRef), and gaps. Use truthful declarations, including failed/not-run checks and empty artifact lists where applicable. Keep a stable submission_id and exact content for retries; changed content under the same ID conflicts. Field errors include field and example; correct the indicated field before resubmission. Artifacts/checks are Worker declarations, not independent Runtime verification.
 
+For a shared Wiki page assigned to another writer, include the new or corrected
+fact, applicable version and target section in the existing summary.
+Cite the supporting check via `evidenceRef` and report uncertainty in gaps.
+Leave that page to its writer. No extra submission or status fields.
+
 For new submissions, begin summary with the actual commit/baseline or artifact version; if unavailable, say so without inventing one. Describe actual plan deviations in existing fields; if none, explicitly write “偏离：无” (summary is sufficient). Do not put a fabricated gap in gaps. Retries of old submissions under the same submission_id retain their original content, including historical receipts; do not rewrite them to meet this new convention. No new required field or approval step is added.
 
 For verified legacy/observe only, use the trusted runtime's `docs/optimization/functions-exec-submit-template.js` in one `functions.exec` invocation after filling notificationMode from the current installed mode, verified identity, actual evidence, stable IDs, baseline and existing human host-send authorization. It embeds the flow, has no imports/file reads, and calls internal tools sequentially. The mode declaration is a caller preflight, not authentication or an automatic mode lookup. Submission is committed before notice preparation; subsequent errors retain submitted state. `sendNow` must be fresh and non-replayed. Native host API authorization still governs send; Runtime never sends. Unknown send/registration outcome means reconcile the same attempt without resend. Only explicit accepted native evidence permits await-review notification status; a successful result ledger write alone does not.

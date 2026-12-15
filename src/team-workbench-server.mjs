@@ -31,6 +31,7 @@ export async function startTeamWorkbench({
   now = Date.now,
   readWatchdog,
   exportTimeout = WORKBENCH_EXPORT_TIMEOUT_MS,
+  metricsRefreshConfigPath,
 } = {}) {
   if (typeof manifestPath !== 'string' || !manifestPath.trim())
     throw Error('workbench-serve requires a manifest path');
@@ -44,6 +45,9 @@ export async function startTeamWorkbench({
   const manifest = await loadWorkbenchManifest(manifestPath),
     token = randomBytes(32).toString('hex'),
     credential = Buffer.from('Bearer ' + token);
+  metricsRefreshConfigPath ??= manifest.metricsRefreshConfigPath;
+  const metricsRuntime = metricsRefreshConfigPath ? await import('./workbench-metrics-refresh.mjs') : null;
+  if(metricsRuntime){const config=await metricsRuntime.readRefreshConfig(metricsRefreshConfigPath);if(config.manifestPath.toLowerCase()!==manifest.manifestPath.toLowerCase())throw Error('Metrics refresh manifest mismatch');}
   let origin, host;
   let readQueue = Promise.resolve();
   const pythonExecutable = manifest.pythonExecutable ?? process.env.CODEX_TEAM_CONTEXT_PYTHON;
@@ -68,6 +72,7 @@ export async function startTeamWorkbench({
     inFlightReads.set(key, shared);
     return shared;
   };
+  const metricsRefresher = metricsRuntime?.createMetricsRefresher(metricsRefreshConfigPath,{now,refresh:(config,options)=>metricsRuntime.refreshWorkbenchMetrics(config,{...options,read:readOne})});
   let inFlightSnapshot = null;
   const current = () => {
     if (!inFlightSnapshot) {
@@ -77,6 +82,7 @@ export async function startTeamWorkbench({
         },
       );
     }
+    metricsRefresher?.kick();
     return inFlightSnapshot;
   };
   const inFlightViews = new Map();
@@ -89,6 +95,7 @@ export async function startTeamWorkbench({
       ).finally(() => inFlightViews.delete(key));
       inFlightViews.set(key, pending);
     }
+    metricsRefresher?.kick();
     return inFlightViews.get(key);
   };
   const server = createServer(async (req, res) => {
@@ -226,11 +233,13 @@ export async function startTeamWorkbench({
   return {
     origin,
     url: origin + '/#token=' + token,
-    close: () =>
-      new Promise((ok, bad) => {
+    close: async () => {
+      await metricsRefresher?.close();
+      return new Promise((ok, bad) => {
         server.close((error) => (error ? bad(error) : ok()));
         registryRunner?.close();
         server.closeIdleConnections?.();
-      }),
+      });
+    },
   };
 }

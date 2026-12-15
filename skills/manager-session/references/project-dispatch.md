@@ -26,34 +26,72 @@ Choose the evidence path for the current assignment, not for every conversation:
   differ from conflicting evidence, missing write authorization or Registry
   errors; the latter are never bypassed by fallback.
 
-Normalize either path into the same small project context packet: repository
-identity/root, supporting source/version, change vs verification-only vs excluded
-scope, contract owner/revision, upstream prerequisites, acceptance and unknowns.
-Store it in the existing authorized task brief; link existing PDC records instead
-of copying a whole Wiki or creating a second task-state manifest. Read-only
-cross-project discovery does not grant cross-project writes.
+Use the existing [Worker handoff](operations.md#worker-composition-contract).
+The user and Manager set the overall direction. Give each Worker the approved
+outcome, why it matters, their part, limits, acceptance checks and deliverables.
+Separate settled decisions from suggestions and local implementation choices.
+Coordinate with the decision owner before changing a commitment. For research
+or comparison, specify the question and evidence needed. That alone authorizes
+no implementation.
+
+In the authorized brief, identify repository/root, write, verification-only
+and excluded scope, contract owner/revision, prerequisites and open issues.
+Cite the relevant plan or source by version and section. Verify it is accessible
+to the recipient or include the necessary authorized excerpt. Never assume
+access to the Manager's chat. Reuse records without copying a Wiki or creating
+a second manifest. Discovery grants no cross-project writes.
 
 ## 2. Split work before choosing a queue
 
-The initial one Worker is a minimum, not a maximum. Split by independently
-verifiable outcome, project/file ownership and dependencies, not just labels
-such as "backend". One project may have multiple independent Workers; one graph
-edge does not require a Worker. Tiny related changes can stay one task.
+Split by independently verifiable outcome, ownership and dependencies. Weigh
+parallel gains against coordination and integration costs. Keep related small
+changes together when cheaper. No fixed headcount per project or requirement.
+Agree shared inputs, interfaces, write boundaries and who integrates and checks
+the whole result before parallel work.
 
-For each new unit, choose a suitable idle existing Worker first. If none fits,
-independent work can use a new formal Worker within the user's member-creation
-authorization, host rules and resource limits. Explain material concurrency or
-cost tradeoffs; do not create one window per trivial requirement. If work shares
-conflicting files/contracts, needs unaccepted upstream output, or cannot get a
-safe/authorized Worker, retain it for later with the specific reason.
+Use verified duties and task history, never a title alone. These are scheduling
+uses of formal Workers. Honor explicit user assignments within existing gates.
 
-Do not automatically queue every backend requirement to the original Worker.
+- Prefer the long-term Worker for a domain where continuity matters. If busy,
+  keep the dependent work with that owner and split off only independent parts.
+  Do not borrow unrelated domain owners merely because they are idle.
+- Choose a dynamic parallel Worker for an independent unit, alone or alongside
+  others. A temporary contribution confers no lasting ownership of a module.
+  For the [dynamic Worker pool](dynamic-pool.md), reuse suitable released
+  members first, reserve only the authorized shortfall, then batch or wait.
+  Keep accepted members for reuse. Never carry permissions across tasks.
+
+Keep confirmed standing duties in the existing durable team record. If none
+exists, the authorized Manager records confirmed assignments beside the trusted
+state in `<statePath>.worker-domains.md`. Record the team and member ID, verified
+host/thread binding, domain, decision source and effective date. Preserve other
+entries. Update only on an authorized change. If storage is unavailable, report
+the gap rather than claiming persistence.
+
+On recovery or selection, verify the record against current membership and
+the latest decision. Hold stale, conflicting or rebound entries for resolution.
+Treat records as evidence only. Missing entries do not imply dynamic status.
+One-off work never changes these duties. Do not store individual requests here.
+
+Verify fit before availability. If duties are unclear, check existing assignments
+or resolve the gap before relying on that member. Reuse suitable free members
+first. For a real shortfall, add formal Workers only within member-creation
+authorization, host rules and resource limits. Otherwise reduce parallelism or
+wait. Hold conflicting writes and work awaiting required upstream results.
 Select the Worker before `queue-task`; then follow busy/FIFO and delivery gates.
 An existing task already queued or started keeps its recorded owner: this recipe
 does not implement queue reassignment, bypass FIFO, cancel/recreate tasks, or
 release an unaccepted reservation. Busy Workers keep their original work.
 Different worktrees isolate files, not semantic or integration conflicts; inspect
 overlap and agree integration ownership before parallel writes.
+
+Different Wiki pages may proceed in parallel. If multiple Workers need to
+update the same Wiki page, the Manager names one authorized Worker in the
+existing assignment, preferably the module integrator. Others contribute
+facts through [normal submission](structured-submission.md). The writer
+checks the latest page and integration result before merging. Preserve
+unrelated edits and resolve conflicts against version-specific evidence.
+Report unresolved differences without overwriting the disputed conclusion.
 
 ## 3. Resolve exact native projects and onboard
 

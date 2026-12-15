@@ -26,9 +26,10 @@ export async function run(args,output=console.log) {
  }
  if(args[0]==='workbench-serve'){
 
-  if(![2,4].includes(args.length)||(args.length===4&&(args[2]!=='--port'||!/^\d+$/.test(args[3]))))throw Error('workbench-serve <manifest.json> [--port N]');
+  if(args.length<2||args.length%2!==0)throw Error('workbench-serve <manifest.json> [--port N] [--metrics-refresh-config FILE]');
+  const serveOptions={};for(let i=2;i<args.length;i+=2){if(args[i]==='--port'&&/^\d+$/.test(args[i+1]))serveOptions.port=Number(args[i+1]);else if(args[i]==='--metrics-refresh-config')serveOptions.metricsRefreshConfigPath=resolve(args[i+1]);else throw Error('Invalid workbench-serve option');}
   const {startTeamWorkbench}=await import('./team-workbench-server.mjs');
-  const service=await startTeamWorkbench({manifestPath:resolve(args[1]),...(args.length===4?{port:Number(args[3])}:{})});output(service.url);return service;
+  const service=await startTeamWorkbench({manifestPath:resolve(args[1]),...serveOptions});output(service.url);return service;
  }
 
  if(args[0]?.startsWith('watchdog-')) {

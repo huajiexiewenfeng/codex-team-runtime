@@ -63,6 +63,75 @@ test('skill executable prints JSON and returns nonzero for rejected arguments', 
   assert.match(bad.stderr, /Error:/);
 });
 
+const workerArgs = (f, id) => [...f.args.slice(0, 4), '--team', 'demo-team',
+  '--worker', id, '--host', 'fixture-host', '--thread', 'fixture-' + id];
+
+test('worker status reads only current reservations for the exact binding with no team writes', async t => {
+  const f = await fixture(t), before = await readFile(f.path, 'utf8');
+  for (const [id, expected] of [['worker-01', []], ['worker-02', ['reviewing']],
+    ['worker-03', ['blocked']], ['worker-04', ['executing']]]) {
+    let text;
+    const view = await run(workerArgs(f, id), value => { text = value; });
+    assert.deepEqual(JSON.parse(text), view);
+    assert.equal(view.workerId, id);
+    assert.deepEqual(view.reservations.map(x => x.status), expected);
+    assert.deepEqual(view.queued, []);
+    assert.deepEqual(view.holds, []);
+    assert.doesNotMatch(text, /observations|events|fixture:test-result|threadId|dispatchAllowed|"idle"/);
+  }
+  assert.equal(await readFile(f.path, 'utf8'), before);
+  assert.deepEqual(await readdir(f.dir), ['state.json']);
+});
+
+test('worker status separates a queued follow-up from pre-acceptance work across rounds', async t => {
+  const f = await fixture(t);
+  let state = f.state;
+  const apply = (type, data, actor = 'manager') => {
+    state = evolve(state, {id:'step-' + state.version, type, actor, at: asOf,
+      source:{kind:'fixture',ref:'offline'}, ...data}, state.version);
+  };
+  apply('openRound', {roundId:'next', title:'Next'});
+  apply('enqueue', {roundId:'next', taskId:'future', title:'Another goal', required:true, assignedAt:null,
+    caller:{hostId:'fixture-host',threadId:'fixture-manager'}, workerId:'worker-02'});
+  const task = {roundId:'round-demo', taskId:'T-2'};
+  for (const phase of ['rework','submitted','reviewing','approved']) {
+    if (phase === 'rework') apply('rework', {...task,summary:'Correct failure'});
+    if (phase === 'submitted') apply('submit', {...task,summary:'Ready'},'worker-02');
+    if (phase === 'reviewing') apply('review', task);
+    if (phase === 'approved') apply('approve', {...task,summary:'Verified',evidence:['fixture:test']});
+    await writeFile(f.path, JSON.stringify(state));
+    const view = await run(workerArgs(f,'worker-02'), () => {});
+    assert.deepEqual(view.reservations, phase === 'approved' ? [] : [{...task,status:phase}]);
+    assert.deepEqual(view.queued, [{roundId:'next',taskId:'future',status:'queued'}]);
+  }
+});
+
+test('worker status rejects wrong identity, partial selectors and historical views', async t => {
+  const f = await fixture(t), args = workerArgs(f,'worker-01');
+  const inputs = [args.slice(0,-2), args.slice(0,6), workerArgs(f,'liaison'), workerArgs(f,'manager'),
+    [...args, '--round','round-demo'], [...args,'--as-of',asOf], ...[5,7,9,11].map(i => args.with(i,'other'))];
+  for (const input of inputs) {
+    let emitted = false;
+    await assert.rejects(run(input, () => { emitted = true; }));
+    assert.equal(emitted,false);
+  }
+});
+
+test('direct work is scoped by task ownership and standing duties survive one-off requests', async () => {
+  const skill = await readFile(join(root,'skills/manager-session/SKILL.md'),'utf8');
+  const ops = await dispatchGuidance('operations');
+  const team = await dispatchGuidance('team-context');
+  const project = await dispatchGuidance('project-dispatch');
+  assert.match(skill, /operations\.md#direct-requests-to-a-worker/);
+  assert.match(team, /operations\.md#direct-requests-to-a-worker/);
+  assert.match(ops, /same goal.*original Manager.*user to relay/i);
+  assert.match(ops, /independent small.*directly to the user.*no team submission/i);
+  assert.match(ops, /busy or unknown.*no automatic.*queue/i);
+  assert.match(ops, /--worker.*all rounds/i);
+  assert.match(project, /worker-domains\.md.*member ID.*binding.*domain/i);
+  assert.match(project, /stale.*rebound/i);
+});
+
 test('Manager role governs ordinary workflow selection and recall is conditional', async () => {
   const skill = await readFile(join(root, 'skills/manager-session/SKILL.md'), 'utf8');
   const guide = await readFile(join(root, 'skills/manager-session/references/manager-supervision.md'), 'utf8');
@@ -115,6 +184,127 @@ test('formal Manager receipt and decision route through one supervision entry', 
   assert.match(managerEntry, /runManagerReviewStage.*phase: 'receive'.*After independent review.*separate invocation.*phase: 'decision'.*managerDecisionConfirmed: true.*record_decision/);
   assert.match(managerEntry, /receive-submission.*verified older installations.*exact original operation/);
   assert.match(managerEntry, /unknown outcome, partial effect or conflict: stop and reconcile.*Never automatically fall back.*or resend/);
+});
+
+test('Manager acceptance respects assignment and the agreed solution boundary', async () => {
+  const guide = await readFile(join(root, 'skills/manager-session/references/manager-supervision.md'), 'utf8');
+  const entry = guide.split('## Manager-only named operations (local trial)')[1].replace(/\s+/g, ' ');
+  assert.match(entry, /only formal tasks owned by this Manager.*independent work.*directly to the user/i);
+  assert.match(entry, /user and Manager agree.*Workers implement and self-check/i);
+  assert.match(entry, /better implementations.*agreed.*impact.*decision owner.*approval/i);
+  assert.ok(entry.indexOf('only formal tasks') < entry.indexOf('register receipt'));
+});
+
+test('Manager distinguishes review gaps from defects and external dependencies', async () => {
+  const guide = await readFile(join(root, 'skills/manager-session/references/manager-supervision.md'), 'utf8');
+  const entry = guide.split('## Manager-only named operations (local trial)')[1].replace(/\s+/g, ' ');
+  assert.match(entry, /actual result.*exact version.*independent tests/i);
+  assert.match(entry, /authorized checks.*only the missing evidence.*external blocker/i);
+  assert.match(entry, /rework only for material.*summary.*expected results/i);
+  assert.match(entry, /optional improvements.*approval/i);
+  assert.match(entry, /resubmission.*affected.*reuse valid evidence/i);
+  assert.match(entry, /stalls.*root cause.*no fixed retry limit/i);
+  assert.match(entry, /genuine external dependency.*required.*same submission\/review/i);
+});
+
+async function dispatchGuidance(name) {
+  const path = join(root, 'skills/manager-session/references', name + '.md');
+  return (await readFile(path, 'utf8')).replace(/\s+/g, ' ');
+}
+
+test('dispatch separates binding decisions, suggestions and independent implementation', async () => {
+  const guide = await dispatchGuidance('project-dispatch');
+  assert.match(guide, /user and Manager.*outcome.*why/i);
+  assert.match(guide, /settled decisions.*suggestions.*implementation choices/i);
+  assert.match(guide, /decision owner.*before changing/i);
+  assert.match(guide, /version and section.*accessible.*excerpt/i);
+  assert.match(guide, /research or comparison.*no implementation/i);
+  assert.match(guide, /actual upstream artifact.*until that artifact is accepted/i);
+});
+
+test('choose a formal Worker by verified responsibility before availability', async () => {
+  const guide = await dispatchGuidance('project-dispatch');
+  assert.match(guide, /verified duties.*task history.*title/i);
+  assert.match(guide, /long-term Worker.*continuity/i);
+  assert.match(guide, /do not borrow.*unrelated.*idle/i);
+  assert.match(guide, /dynamic parallel Worker.*independent.*no lasting ownership/i);
+  assert.match(guide, /coordination and integration costs/i);
+  assert.match(guide, /already queued or started keeps its recorded owner/i);
+  assert.match(guide, /member-creation authorization.*host rules and resource limits/i);
+});
+
+test('handoff allows a scoped delta without weakening the recoverable assignment', async () => {
+  const ops = await dispatchGuidance('operations');
+  assert.match(ops, /no fixed business template/i);
+  assert.match(ops, /verified.*references.*protocol fields/i);
+  assert.match(ops, /original task ID.*delta.*retained.*affected acceptance/i);
+  assert.match(ops, /preserve the requested behavior.*unspecified mechanism.*requirement/i);
+  assert.match(ops, /immutable.*brief/i);
+  assert.match(ops, /separately testable outcome.*queue-task/i);
+  assert.match(ops, /source\.ref.*recoverable handoff/i);
+  assert.match(ops, /native idle.*not acceptance/i);
+});
+
+test('only the established Manager offers a local note and resumes the same design', async () => {
+  const entry = (await readFile(join(root, 'skills/manager-session/SKILL.md'), 'utf8'))
+    .split('## Intent routing')[0].replace(/\s+/g, ' ');
+  assert.match(entry, /Manager only.*design discussion.*no reusable record.*once per topic/i);
+  assert.match(entry, /consent.*declined or ignored.*without asking again/i);
+  assert.match(entry, /same document.*decisions.*reasons.*open questions.*authorized/i);
+  assert.match(entry, /team-context\.md#local-design-recovery/);
+  const recovery = await dispatchGuidance('team-context');
+  assert.match(recovery, /current conversation.*never guess.*file ?name/i);
+  assert.match(recovery, /opening.*relevant sections.*HTML.*on demand/i);
+  assert.match(recovery, /local.*Wiki.*authorization/i);
+});
+
+test('overlapping Wiki updates use one existing writer and ordinary evidence', async () => {
+  const handoff = await dispatchGuidance('project-dispatch');
+  const submit = await dispatchGuidance('structured-submission');
+  assert.match(handoff, /same Wiki page.*one authorized Worker.*latest page.*integration/i);
+  assert.match(handoff, /unrelated edits.*conflict.*evidence/i);
+  assert.match(submit, /shared Wiki page.*summary.*evidenceRef.*gaps/i);
+});
+
+test('design discussion stops at the entry while actions still need current authority', async () => {
+  const skill = await readFile(join(root, 'skills/manager-session/SKILL.md'), 'utf8');
+  const intro = skill.split('## Intent routing')[0].replace(/\s+/g, ' ');
+  assert.match(intro, /discussion only.*no team action.*dispatch.*poll.*review/i);
+  assert.match(intro, /reuse.*static.*version.*missing/i);
+  assert.match(intro, /verify.*identity.*authorization.*occupancy.*task.*delivery/i);
+  assert.match(intro, /operations\.md#ownership-and-continuation/);
+  assert.match(intro, /team-context\.md#foreground-manager-recovery/);
+  assert.doesNotMatch(intro, /structured-submission\.md|dashboard\.md|runtime-usage\.md/);
+});
+
+test('supervision reaches the Manager guide directly and preserves the compatibility anchor', async () => {
+  const skill = await readFile(join(root, 'skills/manager-session/SKILL.md'), 'utf8');
+  const ops = await dispatchGuidance('operations');
+  const legacy = await dispatchGuidance('structured-submission');
+  assert.doesNotMatch(skill + ops, /structured-submission\.md#results-first-supervision/);
+  const route = skill.split('### Supervision and acceptance')[1]?.split('\n##')[0] ?? '';
+  assert.match(route, /references\/manager-supervision\.md\)/);
+  assert.match(route, /taskChecks.*pendingSubmissions.*task_id/s);
+  assert.match(route, /references\/manager-supervision\.md#manager-only-named-operations-local-trial/);
+  assert.doesNotMatch(route, /structured-submission\.md|receive-submission/);
+  assert.match(ops, /submitted work.*manager-supervision\.md#manager-only-named-operations-local-trial/);
+  assert.match(legacy, /## Results-first supervision.*\(manager-supervision\.md\)/);
+});
+
+test('dispatch, uncertain delivery, submission and dashboard retain distinct action routes', async () => {
+  const skill = await readFile(join(root, 'skills/manager-session/SKILL.md'), 'utf8');
+  const dispatch = skill.split('### Dispatch')[1]?.split('\n##')[0] ?? '';
+  assert.match(dispatch, /project-dispatch\.md.*worker-composition-contract.*busy-worker-admission/s);
+  assert.match(dispatch, /dispatch-runtime\.md.*legacy.*delivery-recovery\.md/is);
+  assert.match(dispatch, /unknown.*reservation.*reconcile.*resend/is);
+  const ops = await dispatchGuidance('operations');
+  assert.match(ops, /before writing.*fixed dispatch.*enqueue.*E04.*legacy attempts only/i);
+  assert.match(ops, /legacy attempts only.*delivery-recovery\.md/i);
+  assert.match(skill, /references\/structured-submission\.md\)/);
+  assert.match(skill, /references\/completion-notification\.md\)/);
+  assert.match(skill, /references\/dashboard\.md\)/);
+  assert.match(skill, /references\/operations\.md#timer-authorization-and-expiry/);
+  assert.doesNotMatch(skill, /read .*runtime-usage\.md.* in full/i);
 });
 
 test('Manager review registers receipt before assessment and records formed dispositions this turn', async () => {

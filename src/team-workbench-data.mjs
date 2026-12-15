@@ -1,4 +1,8 @@
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, isAbsolute } from 'node:path';
+import { access } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
 import { readState } from './store.mjs';
 import { snapshot, validate } from './runtime.mjs';
 import { taskProgress } from './progress-summary.mjs';
@@ -61,12 +65,13 @@ export async function loadWorkbenchManifest(manifestPath) {
     m.teams.length > 100 ||
     !m.teams.length ||
     Object.keys(m).some(
-      (k) => !['schemaVersion', 'teams', 'controlRoot', 'pythonExecutable'].includes(k),
+      (k) => !['schemaVersion', 'teams', 'controlRoot', 'pythonExecutable', 'metricsRefreshConfigPath'].includes(k),
     )
   )
     throw Error('Invalid workbench manifest');
   if (
     (m.controlRoot !== undefined && !pathValue(m.controlRoot)) ||
+    (m.metricsRefreshConfigPath !== undefined && !pathValue(m.metricsRefreshConfigPath)) ||
     (m.pythonExecutable !== undefined && !pathValue(m.pythonExecutable))
   )
     throw Error('Invalid workbench manifest');
@@ -117,6 +122,7 @@ export async function loadWorkbenchManifest(manifestPath) {
     manifestPath: path,
     controlRoot: m.controlRoot ? resolve(dirname(path), m.controlRoot) : undefined,
     pythonExecutable: m.pythonExecutable,
+    metricsRefreshConfigPath: m.metricsRefreshConfigPath ? resolve(dirname(path),m.metricsRefreshConfigPath) : undefined,
   };
 }
 const metricSet = (m) =>
@@ -169,7 +175,7 @@ async function metrics(path, state) {
     to: d.to,
     timeZone: d.timeZone,
     sourceVersion: d.sourceVersion,
-    coverage: 'unverified',
+    coverage: d.limitations.some(x => x.code === 'local_refresh_partial') ? 'partial' : 'unverified',
     days: d.days.map((day) => ({
       date: day.date,
       records: day.records,
@@ -238,6 +244,50 @@ function projectCurrentBlocker(blocker) {
     summary: safeText(blocker.reason ?? blocker.needs ?? 'unknown'),
   };
 }
+// Pool size and available capacity come from the installed Registry reader.
+// "Idle" here only means no recorded busy task or other known admission hold.
+export function poolSummary(state, pool) {
+  const {memberIds, maxDynamicWorkers, reserved, available} = pool;
+  if (pool.registryId !== state.registry.registryId || pool.teamId !== state.team.id ||
+      pool.teamRevision !== state.registry.teamRevision || !Array.isArray(memberIds) ||
+      new Set(memberIds).size !== memberIds.length ||
+      ![maxDynamicWorkers, reserved, available].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      available !== Math.max(0, maxDynamicWorkers - reserved - memberIds.length))
+    throw Error('Pool projection mismatch');
+  let busy = 0, held = 0;
+  const ready = new Set(state.registry.readyMemberIds);
+  for (const id of memberIds) {
+    if (!state.members.some(m => m.id === id && m.role === 'Worker' && m.lifecycle === 'active'))
+      throw Error('Unverified pool member');
+    const tasks = state.tasks.filter(t => t.workerId === id);
+    if (tasks.some(t => !['approved', 'cancelled', 'queued'].includes(t.status))) busy++;
+    else if (!ready.has(id) || tasks.some(t => t.status === 'queued' || t.handoffRisk ||
+        t.dispatchRisk || t.revocation?.execution === 'unknown')) held++;
+  }
+  return {size:memberIds.length, maxDynamicWorkers, busy, idle:memberIds.length-busy-held,
+    held, reserved, available};
+}
+
+async function readPool(state, python, timeout) {
+  if (state.schemaVersion !== 2) return undefined;
+  const registry = state.registry.registryPath;
+  const suffix = createHash('sha256').update(state.team.id).digest('hex').slice(0,24);
+  try {
+    await access(registry + '.pool-' + suffix + '.json');
+  } catch (e) {
+    return e.code === 'ENOENT' ? undefined : null;
+  }
+  try {
+    if (!python || !isAbsolute(python)) return null;
+    const {stdout} = await promisify(execFile)(python, ['-I','-X','utf8','-m',
+      'codex_team_context.dynamic_pool','--registry',registry,'--team',state.team.id],
+      {encoding:'utf8', windowsHide:true, timeout, maxBuffer:1024*1024, shell:false});
+    return poolSummary(state, JSON.parse(stdout));
+  } catch {
+    return null; // An old interpreter or a changing roster must not imply free capacity.
+  }
+}
+
 export async function readWorkbenchTeam(
   config,
   {
@@ -379,6 +429,7 @@ export async function readWorkbenchTeam(
     verifiedAt,
     sourceVersion: state.version,
     registryRevision: state.registry?.teamRevision ?? null,
+    dynamicPool: await readPool(state, pythonExecutable ?? process.env.CODEX_TEAM_CONTEXT_PYTHON, exportTimeout),
     managerThreadId: validId(manager?.binding.threadId) ? manager.binding.threadId : null,
     updatedAt: state.updatedAt,
     tasks,
@@ -390,7 +441,7 @@ export async function readWorkbenchTeam(
       metrics: {
         status: metricsStatus,
         asOf: report?.asOf ?? null,
-        coverage: 'unverified',
+        coverage: report?.coverage ?? 'unverified',
         freshness: 'historical',
       },
       timeline: { status: timelineStatus, configuredTasks: index.size, coverage: 'partial' },
