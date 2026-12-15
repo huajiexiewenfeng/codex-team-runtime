@@ -27,7 +27,7 @@ export async function runFixedSubmission({notificationMode,request,noticeOperati
   }catch(e){return {stage:'result',submission:'submitted',attemptId:prepared.attemptId,hostResult:raw??null,unrecordedResult:result,error:e.message,nextAction:'record-same-result-id-no-resend'};}
 }
 
-// Observed Codex native shape: content text JSON {threadId: exact target}, isError:false.
+// Codex success: exact threadId, optional hostId and turnId, isError:false.
 // This is host acceptance only, never Manager receipt/review or authenticated identity.
 export function assessNativeSend(raw,target,evidenceRef) {
   let value=raw?.structuredContent;
@@ -35,7 +35,13 @@ export function assessNativeSend(raw,target,evidenceRef) {
     const texts=raw.content.filter(c=>c.type==='text');
     if(texts.length===1){try{value=JSON.parse(texts[0].text);}catch{}}
   }
-  const exact=value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>['threadId','hostId'].includes(k))&&value.threadId===target.threadId&&(!('hostId' in value)||value.hostId===target.hostId);
+  // A turn ID identifies the accepted turn, never the recipient or task completion.
+  const exact=value && typeof value==='object' && !Array.isArray(value) &&
+    Object.keys(value).every(k=>['threadId','hostId','turnId'].includes(k)) &&
+    Object.hasOwn(value,'threadId') && value.threadId===target.threadId &&
+    (!('hostId' in value) || value.hostId===target.hostId) &&
+    (!('turnId' in value) || (typeof value.turnId==='string' &&
+      /^[A-Za-z0-9_.:-]{1,128}$/.test(value.turnId) && !/^(client-|REPLACE)/i.test(value.turnId)));
   const denied=raw?.isError===true&&['POLICY_DENIED','policy-denied'].includes(value?.code??value?.reasonCode);
   const outcome=denied?'policy-denied':raw?.isError===false&&exact?'accepted':'unknown';
   const full=JSON.stringify(raw);

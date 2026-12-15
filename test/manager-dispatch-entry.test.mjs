@@ -26,6 +26,7 @@ function harness(f,{native='accepted',fault,afterFault}={}){
   return {exit_code:0,output:JSON.stringify(result),exit_code:0};
  },mcp__codex_app__send_message_to_thread:async r=>{
   sends++;assert.ok(r.prompt.endsWith(f.input.brief.text));assert.equal(r.threadId,'fake-w');
+  if(native==='turn')return {isError:false,content:[{type:'text',text:JSON.stringify({threadId:r.threadId,turnId:'turn-123'})}]};
   if(native==='throw')throw Error('synthetic native loss');
   if(native==='missing')return {structuredContent:{threadId:r.threadId}};
   if(native==='denied')return {isError:true,structuredContent:{code:'POLICY_DENIED'}};
@@ -149,4 +150,28 @@ test('cached prepare without send claim cannot regain permission via standalone 
   hostRequest:{tool:'mcp__codex_app__send_message_to_thread',arguments:{hostId:'h',threadId:'w',prompt:'cached'}},resultRequestBase:{attempt_id:'cached'}}:{})}),
   mcp__codex_app__send_message_to_thread:async()=>{native++;}};
  const result=await load()({...f.args,input:undefined,tools});assert.equal(result.status,'reconcile');assert.equal(native,0);assert.equal(calls,1);
+});
+
+test('dispatch with turnId is accepted once and replays without another send',async t=>{
+ const f=await setup(t),h=harness(f,{native:'turn'});
+ const first=await h.run();
+ assert.equal(first.stages.host.outcome,'accepted');
+ const saved=JSON.parse(await readFile(f.input.hostEvidencePath,'utf8'));
+ assert.equal(saved.outcome,'accepted');
+ assert.equal(JSON.parse(saved.raw.content[0].text).turnId,'turn-123');
+ assert.equal((await h.run()).status,'recorded');
+ assert.equal(h.sends,1);
+});
+
+test('pre-upgrade unknown turnId receipt retains its original outcome during recovery',async t=>{
+ const f=await setup(t),h=harness(f,{native:'turn'});
+ f.options.entryFault=async stage=>{if(stage==='after-native-evidence')throw Error('interrupted');};
+ await h.run();
+ const saved=JSON.parse(await readFile(f.input.hostEvidencePath,'utf8'));
+ saved.outcome='unknown'; // Reproduce the file written by v0.3.0 before result registration.
+ await writeFile(f.input.hostEvidencePath,JSON.stringify(saved)+'\n');
+ const replay=await h.run();
+ assert.equal(replay.status,'recorded',JSON.stringify(replay));
+ assert.equal((await f.raw()).events.filter(e=>e.type==='deliveryCheck').at(-1).outcome,'unknown');
+ assert.equal(h.sends,1);
 });

@@ -114,18 +114,30 @@ export async function dispatchEntryStage(action,requestFile,payload,options={}){
      nextAction:claimed?'inspect original native call/receipt; never resend or invent a result':'prepared without send claim; E04 replay grants no send permission; reconcile exact attempt, no automatic first send'};
    }
    requireValue(evidence.attemptId===observed.attemptId&&evidence.inputFingerprint===fingerprint(input),'evidence','exact original evidence');
-   requireValue(evidence.outcome===assessNativeDispatchResult(evidence.raw,{hostId:p.admission.native.host_id,threadId:p.admission.native.thread_id}),'evidence','outcome derived from retained native output');
+   const target={hostId:p.admission.native.host_id,threadId:p.admission.native.thread_id};
+   // v0.3.0 persisted unknown for replies with turnId. Replay that decision
+   // with the old whitelist instead of changing an existing operation's input.
+   const derived=assessNativeDispatchResult(evidence.raw,target);
+   const legacyUnknown=evidence.outcome==='unknown' && derived==='accepted' &&
+     assessNativeDispatchResult(evidence.raw,target,false)==='unknown';
+   requireValue(evidence.outcome===derived || legacyUnknown,'evidence','outcome derived from retained native output');
   }
   return call({...common,action:'result',operation_id:'mr-'+fingerprint([p.operation_id,'result']),attempt_id:evidence.attemptId,result:{outcome:evidence.outcome,evidence_ref:input.hostEvidencePath,summary:'Original native tool output retained; transport outcome only'}});
  });
 }
-export function assessNativeDispatchResult(raw,target){
+export function assessNativeDispatchResult(raw,target,acceptTurnId=true){
  let value=raw?.structuredContent;
  if(!value&&Array.isArray(raw?.content)){
   const texts=raw.content.filter(c=>c.type==='text');
   if(texts.length===1){try{value=JSON.parse(texts[0].text);}catch{}}
  }
  if(raw?.isError===true&&['POLICY_DENIED','policy-denied'].includes(value?.code??value?.reasonCode))return 'denied';
- const exact=value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>['threadId','hostId'].includes(k))&&value.threadId===target.threadId&&(!('hostId'in value)||value.hostId===target.hostId);
+ // A turn ID identifies the accepted turn, never the recipient or task completion.
+ const exact=value && typeof value==='object' && !Array.isArray(value) &&
+   Object.keys(value).every(k=>['threadId','hostId','turnId'].includes(k)) &&
+   Object.hasOwn(value,'threadId') && value.threadId===target.threadId &&
+   (!('hostId' in value) || value.hostId===target.hostId) &&
+   (!('turnId' in value) || (acceptTurnId && typeof value.turnId==='string' &&
+     /^[A-Za-z0-9_.:-]{1,128}$/.test(value.turnId) && !/^(client-|REPLACE)/i.test(value.turnId)));
  return raw?.isError===false&&exact?'accepted':'unknown';
 }

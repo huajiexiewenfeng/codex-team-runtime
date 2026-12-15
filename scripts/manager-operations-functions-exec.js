@@ -26,8 +26,13 @@ function managerOpsAssess(raw,target) {
   if(!value&&Array.isArray(raw?.content)){
     const texts=raw.content.filter(c=>c.type==='text');if(texts.length===1){try{value=JSON.parse(texts[0].text);}catch{}}
   }
-  const exact=value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>['threadId','hostId'].includes(k))&&
-    value.threadId===target.threadId&&(!('hostId'in value)||value.hostId===target.hostId);
+  // A turn ID identifies the accepted turn, never the recipient or task completion.
+  const exact=value && typeof value==='object' && !Array.isArray(value) &&
+    Object.keys(value).every(k=>['threadId','hostId','turnId'].includes(k)) &&
+    Object.hasOwn(value,'threadId') && value.threadId===target.threadId &&
+    (!('hostId' in value) || value.hostId===target.hostId) &&
+    (!('turnId' in value) || (typeof value.turnId==='string' &&
+      /^[A-Za-z0-9_.:-]{1,128}$/.test(value.turnId) && !/^(client-|REPLACE)/i.test(value.turnId)));
   if(raw?.isError===true&&['POLICY_DENIED','policy-denied'].includes(value?.code??value?.reasonCode))return 'denied';
   return raw?.isError===false&&exact?'accepted':'unknown';
 }
