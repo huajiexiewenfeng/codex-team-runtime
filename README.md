@@ -2,7 +2,7 @@
 
 **让多个 Codex 会话一起交付一项任务。** 你和 Manager 定方案，Worker 分头执行，Manager 核对结果、安排返工并验收。下次打开对话，团队可以从已有记录找回分工和进度。
 
-[验收示例](#三项测试都过了为什么还要返工) · [工作台图集](docs/workbench-tour.md) · [离线体验](#离线体验) · [安装与升级](#安装与升级) · [第一次组队](#第一次组队) · [操作手册](docs/operations-guide.md) · [发布版本](https://github.com/huajiexiewenfeng/codex-team-runtime/releases)
+[验收示例](#三项测试都过了为什么还要返工) · [成员与模型用量](#成员与模型用量) · [工作台图集](docs/workbench-tour.md) · [离线体验](#离线体验) · [安装与升级](#安装与升级) · [第一次组队](#第一次组队) · [操作手册](docs/operations-guide.md) · [发布版本](https://github.com/huajiexiewenfeng/codex-team-runtime/releases)
 
 需要自动更新用量日报时，可在本机[配置工作台增量刷新](docs/workbench-metrics-refresh.md)。默认关闭，配置文件和会话数据留在本机。
 
@@ -32,7 +32,17 @@ Manager 用 `0` 单独验证，页面仍显示横线。**这次提交被退回**
 
 [![工作概览展示五个团队的进度、退款功能的验收情况和一项待决定的问题](docs/assets/workbench/overview.png)](docs/workbench-tour.md)
 
-[查看六页完整图集](docs/workbench-tour.md) · [成员与模型用量](docs/workbench-tour.md#团队与成员) · [任务时间线](docs/workbench-tour.md#任务时间线) · [异常处理台账](docs/workbench-tour.md#watchdog-监控)
+### 成员与模型用量
+
+**哪个团队用得最多，具体是哪位成员？** 在这组演示数据里，5 个团队共有 23 名成员。订单服务端占总 Token 的 31.7%。按团队和角色筛选，就能对比每位 Manager、Worker 和 Liaison 的每日趋势、净 Token 和缓存输入。
+
+[![成员明细按总 Token 排序，展示每位成员的团队、角色、每日趋势和缓存输入](docs/assets/workbench/members.png)](docs/assets/workbench/members.png)
+
+**哪些团队在用同一个模型？** 切到「模型用量」，同一批记录按 6 个模型汇总。示例中，5 个团队都在用 Atlas Pro，它占总 Token 的 48.5%。
+
+[![模型用量展示六个模型的使用团队、每日趋势和 Token 明细](docs/assets/workbench/models.png)](docs/assets/workbench/models.png)
+
+[查看六页完整图集](docs/workbench-tour.md) · [任务时间线](docs/workbench-tour.md#任务时间线) · [异常处理台账](docs/workbench-tour.md#watchdog-监控)
 
 截图来自 `main` 分支，使用虚构的演示数据。配置好 [Windows 桌面入口](docs/team-workbench-loading.md) 后，**双击「我的团队总工作台」会按需启动后端，然后打开浏览器。**
 
