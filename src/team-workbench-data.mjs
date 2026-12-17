@@ -14,6 +14,7 @@ import {
   assertWorkbenchReportPaths,
 } from './team-workbench-report.mjs';
 import { renderDailyMetrics } from './metrics-daily-export.mjs';
+import { projectWorkbenchRoster } from './team-workbench-roster.mjs';
 
 // This budget belongs only to the read-only workbench, not business runtime calls.
 export const WORKBENCH_EXPORT_TIMEOUT_MS = 60_000;
@@ -134,12 +135,10 @@ const metricSet = (m) =>
       ],
     ),
   );
-async function metrics(path, state) {
-  if (!path) return null;
+async function readMetricsReport(path, state) {
   const r = await readTimelineJson(path);
   renderDailyMetrics(r);
   if (r.daily.teamId !== state.team.id) throw Error('Wrong metrics team');
-  const d = r.daily;
   const server = r.serverMcp;
   if (
     server &&
@@ -147,6 +146,11 @@ async function metrics(path, state) {
       (state.schemaVersion === 2 && server.registryId !== state.registry.registryId))
   )
     throw Error('Wrong MCP source identity');
+  return r;
+}
+function projectMetrics(r, state) {
+  const d = r.daily;
+  const server = r.serverMcp;
   const calls = (server?.events ?? []).map(({ event: e }) => {
     const c = e.workContext;
     const explicit =
@@ -298,10 +302,11 @@ export async function readWorkbenchTeam(
     projection = 'full',
   } = {},
 ) {
-  if (!['full', 'overview', 'metrics', 'tasks', 'timeline'].includes(projection))
+  if (!['full', 'overview', 'metrics', 'tasks', 'timeline', 'members'].includes(projection))
     throw Error('Invalid workbench projection');
   const detailedTasks = ['full', 'tasks', 'timeline'].includes(projection);
-  const withMetrics = ['full', 'metrics'].includes(projection);
+  const withRoster = projection === 'members';
+  const withMetrics = withRoster || ['full', 'metrics'].includes(projection);
   const withTimeline = ['full', 'timeline'].includes(projection);
   const empty = {
     projection,
@@ -310,6 +315,7 @@ export async function readWorkbenchTeam(
     managerThreadId: null,
     updatedAt: null,
     available: false,
+    ...(withRoster ? { roster: null } : {}),
     tasks: [],
     metrics: null,
     managerReport: {
@@ -322,6 +328,7 @@ export async function readWorkbenchTeam(
     rounds: { open: [], recentClosed: [] },
     sources: {
       state: { status: 'unavailable' },
+      ...(withRoster ? { roster: { status: 'unknown' } } : {}),
       metrics: { status: 'unknown' },
       timeline: { status: 'unknown' },
       managerReport: { status: 'unknown' },
@@ -354,6 +361,7 @@ export async function readWorkbenchTeam(
   }
   const verifiedAt = new Date(now()).toISOString();
   let report = null,
+    roster = null,
     index = new Map(),
     metricsStatus = withMetrics
       ? config.metricsReportPath
@@ -365,11 +373,14 @@ export async function readWorkbenchTeam(
         ? 'unavailable'
         : 'not_configured'
       : 'not_loaded';
-  if (withMetrics)
+  if (withMetrics && config.metricsReportPath)
     try {
-      report = await metrics(config.metricsReportPath, state);
-      if (report) metricsStatus = 'ready';
+      const verified = await readMetricsReport(config.metricsReportPath, state);
+      if (withRoster) roster = projectWorkbenchRoster(state, verified.daily, safeText);
+      else report = projectMetrics(verified, state);
+      metricsStatus = 'ready';
     } catch {}
+  if (withRoster && !roster) roster = projectWorkbenchRoster(state, null, safeText);
   if (withTimeline)
     try {
       index = await readTimelineIndex(config.timelineIndexPath, state.team.id);
@@ -423,6 +434,12 @@ export async function readWorkbenchTeam(
       m.binding.status === 'bound' &&
       (state.schemaVersion !== 2 || state.registry.readyMemberIds.includes(m.id)),
   );
+  const metricsSource = {
+    status: metricsStatus,
+    asOf: report?.asOf ?? roster?.asOf ?? null,
+    coverage: report?.coverage ?? (roster?.partial && metricsStatus === 'ready' ? 'partial' : 'unverified'),
+    freshness: 'historical',
+  };
   return {
     ...empty,
     available: true,
@@ -434,16 +451,13 @@ export async function readWorkbenchTeam(
     updatedAt: state.updatedAt,
     tasks,
     metrics: report,
+    ...(withRoster ? { roster } : {}),
     managerReport,
     rounds: projectWorkbenchRounds(state, safeText),
     sources: {
       state: { status: 'ready', asOf: state.updatedAt },
-      metrics: {
-        status: metricsStatus,
-        asOf: report?.asOf ?? null,
-        coverage: report?.coverage ?? 'unverified',
-        freshness: 'historical',
-      },
+      metrics: metricsSource,
+      ...(withRoster ? { roster: metricsSource } : {}),
       timeline: { status: timelineStatus, configuredTasks: index.size, coverage: 'partial' },
       managerReport: {
         status: managerReport.status,

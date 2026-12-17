@@ -23,6 +23,9 @@ const assets = new Map([
   ['/', ['team-workbench.html', 'text/html; charset=utf-8']],
   ['/team-workbench-client.mjs', ['team-workbench-client.mjs', 'text/javascript; charset=utf-8']],
   ['/team-workbench.css', ['team-workbench.css', 'text/css; charset=utf-8']],
+  ['/team-workbench-members.mjs', ['team-workbench-members.mjs', 'text/javascript; charset=utf-8']],
+  ['/team-workbench-members.css', ['team-workbench-members.css', 'text/css; charset=utf-8']],
+  ['/team-workbench-studio.mjs', ['team-workbench-studio.mjs', 'text/javascript; charset=utf-8']],
 ]);
 export async function startTeamWorkbench({
   manifestPath,
@@ -95,7 +98,8 @@ export async function startTeamWorkbench({
       ).finally(() => inFlightViews.delete(key));
       inFlightViews.set(key, pending);
     }
-    metricsRefresher?.kick();
+    // Members use published daily aggregates only, never initiate a log scan.
+    if (projection !== 'members') metricsRefresher?.kick();
     return inFlightViews.get(key);
   };
   const server = createServer(async (req, res) => {
@@ -157,7 +161,7 @@ export async function startTeamWorkbench({
         const teamId = url.searchParams.get('teamId'),
           projection = overview ? 'overview' : url.searchParams.get('view');
         if (
-          !['overview', 'tasks', 'metrics', 'timeline'].includes(projection) ||
+          !['overview', 'tasks', 'metrics', 'timeline', 'members'].includes(projection) ||
           (!overview && projection === 'overview')
         )
           return fail(400, 'invalid_query');

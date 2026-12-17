@@ -1,6 +1,20 @@
 # 总工作台 JSON 契约
 
-静态 GET /、/team-workbench-client.mjs、/team-workbench.css。
+## 团队与成员
+
+`GET /api/workbench/details?teamId=…&view=members` 使用同一 Bearer 和 manifest 团队校验。返回 `{asOf,teams:[team]}`，仅此投影带 `team.roster`。团队状态校验失败时 `available=false` 且 `roster=null`。
+
+- `roster.members` 是 `{name,role,life,thread,days}[]`。成员来自已校验的团队快照，`life` 为 `active`、`exited` 或 `unknown`。
+- `roster.models` 是 `{name,days}[]`。模型名支持普通标识和单层 `provider/model`，缺失或不符合展示规则的名称合并为“未知模型”。模型和成员分别汇总同一批记录，不重复相加。
+- `roster.days` 为团队合计，`roster.unassigned` 为其中无法可靠归属成员的部分。所有 `days` 和 `unassigned` 均按日期升序，行格式为 `[YYYY-MM-DD,total,net,cachedInput,nonCachedInput,output,records]`。无记录不补行，未知值为 `null`，已知零值保留为 `0`。
+- `roster.partial` 标记已知缺口。该视图的日报元数据同时保存在 `team.sources.roster` 和 `team.sources.metrics`，合并视图后使用 `team.sources.roster.status` 读取日报状态。日报缺失或不可信时保留名册，所有用量数组为空。
+- `roster.registryName` 为快照中的团队名称，工作台展示名仍为 `team.name`。`roster.asOf`、`from`、`to`、`timeZone` 来自日报，无日报时均为 `null`。
+- 成员 `thread` 仅在团队和事件均来自 `manual` 或 `host-observation`、绑定状态为 `bound`、主机为 `local` 且 ID 为受支持的规范 UUID 时提供，其他情况为 `null`。聊天入口是否可用不改变历史用量归属。未退出且绑定尚未确定的成员标为 `unknown`。
+- 日报不含逐条会话绑定。仅当成员 ID、角色与历史轮次中的唯一主机和会话绑定一致时才归入其名下。未匹配、已换绑或存在歧义的用量只保留在团队总量、未归属和模型统计内。已退出成员仍保留匹配的历史用量。该视图不触发日志刷新，`team.metrics` 为 `null`。
+
+## 通用接口
+
+静态 GET /、/team-workbench-client.mjs、/team-workbench.css、/team-workbench-studio.mjs、/team-workbench-members.mjs、/team-workbench-members.css。
 启动 url = origin + /#token=<hex>；请求 Authorization: Bearer <token>。GET /api/workbench 不接受 query。
 GET /api/workbench/watchdog 支持 teamId 与 taskId；taskId 必须伴随 teamId，均不得为空。
 

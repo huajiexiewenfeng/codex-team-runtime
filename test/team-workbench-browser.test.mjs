@@ -16,7 +16,7 @@ test('Edge desktop master-detail layout and workbench navigation', {skip:process
  const watchdog={teams:data.teams.map(team=>({teamId:team.id,name:team.name,status:'available',incidents:[{taskId:'synthetic-task',title:'synthetic-task',firstSeenAt:'2026-01-03T01:00:00.000Z',type:'submission-unhandled',active:true,acceptance:{status:'submitted'},attempts:[]}],coverage:{status:'covered'},heartbeat:{status:'recorded',at:'2026-01-04T01:00:00.000Z',servicePhase:'running',live:'unknown'},inspection:{status:'checked',lastCheckedAt:'2026-01-04T01:00:00.000Z'},current:{active:1,pending:0},cumulative:{checks:10,confirmedDelivery:1},duplicates:{sameTask:0,sameSubmission:0,sameAnomaly:0,sameNativeTurn:0},reminders:[{taskId:'synthetic-task',at:'2026-01-03T01:00:00.000Z',outcome:'queued',delivery:{status:'unknown'},response:{status:'unknown'},acceptance:{status:'unknown'}}]}))};
  let requests=0;
  let legacyReads=0;
- let overviewGate;
+ let overviewGate, membersGate;
  const server=createServer(async(req,res)=>{
   const url = new URL(req.url,'http://localhost');
   const path = url.pathname;
@@ -34,6 +34,7 @@ test('Edge desktop master-detail layout and workbench navigation', {skip:process
    assert.ok(path.endsWith('/overview')||path.endsWith('/details'));
    const projection=url.searchParams.get('view')??'overview';
    if(projection==='overview' && id==='synthetic-team-0' && overviewGate) await overviewGate;
+   if(projection==='members' && id==='synthetic-team-2' && membersGate) await membersGate;
    const team = data.teams.find(t=>t.id===id);
    assert.ok(team);
    const projected = {
@@ -41,10 +42,13 @@ test('Edge desktop master-detail layout and workbench navigation', {skip:process
     sources:{state:{status:'ready'},metrics:{status:projection==='metrics'?'ready':'not_loaded'},timeline:{status:projection==='timeline'?'ready':'not_loaded'}},
     tasks:projection==='overview'?team.tasks.map(({id,title,status,roundId})=>({id,title,status,roundId})):team.tasks,
     metrics:projection==='metrics'?team.metrics:null,
+    ...(projection==='members'?{roster:{days:[['2026-01-01',10,5]],members:[{
+      name:'成员'+team.name,role:'Worker',life:'active',days:[['2026-01-01',10,5]],
+    }]}}:{}),
    };
    return res.end(JSON.stringify({asOf:data.asOf,teams:[projected]}));
   }
-  const file={'/':'team-workbench.html','/team-workbench-client.mjs':'team-workbench-client.mjs','/team-workbench.css':'team-workbench.css'}[path];if(!file){res.writeHead(404);res.end();return;}res.setHeader('Content-Type',path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':'text/html');res.end(await readFile(new URL('../src/'+file,import.meta.url)));});
+  const file={'/':'team-workbench.html','/team-workbench-client.mjs':'team-workbench-client.mjs','/team-workbench.css':'team-workbench.css','/team-workbench-studio.mjs':'team-workbench-studio.mjs','/team-workbench-members.mjs':'team-workbench-members.mjs','/team-workbench-members.css':'team-workbench-members.css'}[path];if(!file){res.writeHead(404);res.end();return;}res.setHeader('Content-Type',path.endsWith('.mjs')?'text/javascript':path.endsWith('.css')?'text/css':'text/html');res.end(await readFile(new URL('../src/'+file,import.meta.url)));});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let browser;
  t.after(async () => {
@@ -74,7 +78,7 @@ test('Edge desktop master-detail layout and workbench navigation', {skip:process
   await decisions.locator('summary').click();
   assert.equal(await decisions.locator('li').filter({hasText:goal.decisions[0]}).isVisible(),true);
   await decisions.locator('summary').click();
-  assert.equal(await page.locator('.team-goal').count(),3);assert.equal(await page.locator('#task').isVisible(),false);assert.equal(await page.getByText(/WORKER_DETAIL_ONLY/).count(),0);assert.equal(await page.getByText('更多台账轮次（9）').isVisible(),true);assert.equal(await page.getByText('下一步',{exact:true}).first().isVisible(),true);assert.equal(await page.getByText('90%',{exact:true}).isVisible(),true);
+  assert.equal(await page.locator('.team-goal').count(),3);assert.equal(await page.locator('#task').isVisible(),false);assert.equal(await page.getByText(/WORKER_DETAIL_ONLY/).count(),0);await page.getByText('其他台账轮次（10）',{exact:true}).click();assert.equal(await page.getByText('更多台账轮次（9）').isVisible(),true);assert.equal(await page.getByText('下一步',{exact:true}).first().isVisible(),true);assert.equal(await page.getByText('90%',{exact:true}).isVisible(),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   const detail = page.locator('.overview-detail');
   const groups = page.locator('.team-goals .team-goal');
@@ -105,8 +109,32 @@ test('Edge desktop master-detail layout and workbench navigation', {skip:process
   assert.equal(await detailTitle.innerText(), goal.title);
   assert.deepEqual(await getLinks(detail), [managerTargets[0]]);
   const boxes=await page.locator('.team-goal').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));console.log(JSON.stringify({width,boxes,screenshot:join(dir,'overview-'+width+'.png')}));await page.screenshot({path:join(dir,'overview-'+width+'.png'),fullPage:true});
+  assert.equal(await page.locator('.team-notes[open]').count(),0,'loading placeholders do not expand hidden team metadata');
+  membersGate = new Promise(resolve=>{release=resolve;});
+  const memberQuery=page.locator('#members-query');
+  try {
+    await page.locator('#views [data-view="members"]').click();
+    await memberQuery.waitFor({timeout:5000});
+    await page.locator('.members-pane [data-days="7"]').click();
+    await memberQuery.fill('成员');
+  } finally {release(); membersGate=undefined;}
+  await page.getByText('成员示例丙队',{exact:true}).first().waitFor({timeout:5000});
+  await page.screenshot({path:join(dir,'members-'+width+'.png')});
+  await page.locator('#views [data-view="overview"]').click();
+  await page.locator('#views [data-view="members"]').click();
+  await memberQuery.waitFor({timeout:5000});
+  assert.equal(await memberQuery.inputValue(),'成员');
+  assert.equal(await page.locator('.members-pane [data-days="7"]').getAttribute('aria-pressed'),'true');
+  await page.locator('#refresh').click();
+  await page.locator('#refresh:enabled').waitFor();
+  assert.equal(await memberQuery.inputValue(),'成员');
+  assert.equal(await page.locator('.members-pane [data-days="7"]').getAttribute('aria-pressed'),'true');
+  await page.locator('#views [data-view="overview"]').click();
   await detail.getByRole('button',{name:'查看执行明细',exact:true}).click();await page.locator('#task').waitFor({state:'visible'});assert.equal(await page.locator('#task').isVisible(),true);await page.locator('#content').getByText('WORKER_DETAIL_ONLY_0',{exact:true}).first().waitFor({state:'visible'});await page.getByRole('button',{name:'← 返回用户目标'}).click();assert.equal(await page.locator('#task').isVisible(),false);
-  await page.locator('#views [data-view="tokens"]').click();await page.getByText('全部已记录日期 · 北京时间',{exact:true}).waitFor();await page.locator('#common-range').click();assert.equal(await page.getByText('2026-01-01 至 2026-01-03 · 北京时间',{exact:true}).isVisible(),true);await page.locator('#date').fill('2026-01-02');await page.locator('#date').dispatchEvent('change');assert.equal(await page.getByText('2026-01-02 · 北京时间',{exact:true}).isVisible(),true);await page.locator('#all-dates').click();assert.equal(await page.getByText('全部已记录日期 · 北京时间',{exact:true}).isVisible(),true);await page.locator('#common-range').click();assert.equal(await page.getByText('2026-01-01 至 2026-01-03 · 北京时间',{exact:true}).isVisible(),true);await page.locator('#views [data-view="mcp"]').click();await page.getByRole('heading',{name:'按调用原因'}).waitFor();await page.locator('#views [data-view="watchdog"]').click();await page.getByRole('heading',{name:'异常处理台账'}).waitFor();await page.getByText('synthetic-task',{exact:true}).first().click();await page.getByRole('heading',{name:'跨团队任务时间线'}).waitFor();await page.getByRole('button',{name:'任务 Watchdog',exact:true}).click();await page.getByRole('heading',{name:'异常处理台账'}).waitFor();
+  await page.locator('#views [data-view="tokens"]').click();await page.getByText('全部已记录日期 · 北京时间',{exact:true}).waitFor();await page.screenshot({path:join(dir,'tokens-'+width+'.png')});
+  await page.locator('[data-chart-metric="net"]').click();
+  await page.getByText('按团队 · 净 Token',{exact:true}).waitFor({timeout:5000});
+  await page.locator('#common-range').click();assert.equal(await page.getByText('2026-01-01 至 2026-01-03 · 北京时间',{exact:true}).isVisible(),true);await page.locator('#date').fill('2026-01-02');await page.locator('#date').dispatchEvent('change');assert.equal(await page.getByText('2026-01-02 · 北京时间',{exact:true}).isVisible(),true);await page.locator('#all-dates').click();assert.equal(await page.getByText('全部已记录日期 · 北京时间',{exact:true}).isVisible(),true);await page.locator('#common-range').click();assert.equal(await page.getByText('2026-01-01 至 2026-01-03 · 北京时间',{exact:true}).isVisible(),true);await page.locator('#views [data-view="mcp"]').click();await page.getByRole('heading',{name:'按调用原因'}).waitFor();await page.locator('#views [data-view="watchdog"]').click();await page.getByRole('heading',{name:'异常处理台账'}).waitFor();await page.getByText('synthetic-task',{exact:true}).first().click();await page.getByRole('heading',{name:'跨团队任务时间线'}).waitFor();await page.getByRole('button',{name:'任务 Watchdog',exact:true}).click();await page.getByRole('heading',{name:'异常处理台账'}).waitFor();
   await page.screenshot({path:join(dir,'watchdog-'+width+'.png'),fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.close();
  }
  assert.equal(legacyReads,0,'uses the progressive endpoints');assert.equal(errors.length,0,errors.join('; '));console.log(JSON.stringify({requests,errors,outputDirectory:dir}));
