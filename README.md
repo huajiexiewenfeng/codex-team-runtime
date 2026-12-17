@@ -2,7 +2,7 @@
 
 **让多个 Codex 会话一起交付一项任务。** 你和 Manager 定方案，Worker 分头执行，Manager 核对结果、安排返工并验收。下次打开对话，团队可以从已有记录找回分工和进度。
 
-[验收示例](#三项测试都过了为什么还要返工) · [离线体验](#离线体验) · [安装与升级](#安装与升级) · [第一次组队](#第一次组队) · [操作手册](docs/operations-guide.md) · [发布版本](https://github.com/huajiexiewenfeng/codex-team-runtime/releases)
+[验收示例](#三项测试都过了为什么还要返工) · [工作台图集](docs/workbench-tour.md) · [离线体验](#离线体验) · [安装与升级](#安装与升级) · [第一次组队](#第一次组队) · [操作手册](docs/operations-guide.md) · [发布版本](https://github.com/huajiexiewenfeng/codex-team-runtime/releases)
 
 需要自动更新用量日报时，可在本机[配置工作台增量刷新](docs/workbench-metrics-refresh.md)。默认关闭，配置文件和会话数据留在本机。
 
@@ -26,6 +26,16 @@
 
 Manager 用 `0` 单独验证，页面仍显示横线。**这次提交被退回**，Worker 需要修正显示逻辑，并补上零元退款的测试。
 
+## 团队工作台
+
+**五个团队同时推进，今天哪件事需要你决定？** 图里的退款功能已验收 9 项，还有 3 项。Manager 把需要你确认的范围放在最上方。点「打开 Manager」就能回到对应对话，决定首版是否支持部分退款。
+
+[![工作概览展示五个团队的进度、退款功能的验收情况和一项待决定的问题](docs/assets/workbench/overview.png)](docs/workbench-tour.md)
+
+[查看六页完整图集](docs/workbench-tour.md) · [成员与模型用量](docs/workbench-tour.md#团队与成员) · [任务时间线](docs/workbench-tour.md#任务时间线) · [异常处理台账](docs/workbench-tour.md#watchdog-监控)
+
+截图来自 `main` 分支，使用虚构的演示数据。配置好 [Windows 桌面入口](docs/team-workbench-loading.md) 后，**双击「我的团队总工作台」会按需启动后端，然后打开浏览器。**
+
 ## 离线体验
 
 在仓库根目录运行以下命令。只需 **Node.js 22+**，无需配置 Codex 或连接真实团队。
@@ -38,7 +48,7 @@ node src/cli.mjs workbench-serve examples/team-workbench/manifest.json --port 0
 2. 在「离线演示团队」选择「查看执行明细」，点开「审查与返工闭环」。你能看到第一次提交、返工、再次提交，任务仍在待验收。
 3. 「缺数据隔离示例」故意缺少文件，用于演示一支团队的数据不可用时，其他团队仍可查看。用 `Ctrl+C` 停止服务。
 
-![离线演示的任务看板。四项任务分别处于执行中、受阻、待验收和已验收状态，右侧列出所选任务的最近事件。](docs/assets/workbench-tasks.png)
+![离线示例选中了「审查与返工闭环」，右侧列出两次提交、审查和返工记录](docs/assets/workbench-tasks.png)
 
 *离线工作台实景。待验收表示 Worker 已提交，Manager 还没有批准。*
 
