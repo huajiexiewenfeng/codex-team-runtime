@@ -118,3 +118,4 @@ PDC 可以帮 Worker 查清退款契约，Superpowers 可以辅助调试和验�
 - **使用团队**　[操作手册](docs/operations-guide.md) · [项目分派](skills/manager-session/references/project-dispatch.md) · [提交证据](docs/submission-evidence.md) · [投递恢复](skills/manager-session/references/delivery-recovery.md)
 - **看进度**　[Manager 汇报](docs/team-workbench-manager-report.md) · [Windows 桌面入口](docs/team-workbench-loading.md) · [用量口径](docs/team-metrics.md)
 - **参与开发**　[设计目标](NORTHSTAR.md) · [真实项目复盘](docs/examples/firmware-upgrade-case-study.md) · [优化记录](docs/optimization/README.md) · [MIT 许可](LICENSE)
+- **设计评审**　[L6 Liaison · 长期目标与自主研究](docs/design/liaison-l6/README.md) · [Mac 接手与可行性核查](docs/design/liaison-l6/mac-handoff.md)（方案待验证，尚未实施）

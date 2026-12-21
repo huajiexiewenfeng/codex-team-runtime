@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="561" viewBox="0 0 1200 561" role="img" aria-labelledby="turnTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="turnTitle">从确认目标到真实反馈。研究证据由 Runtime 记录，正式交付由 Manager 负责。</title><defs><marker id="turnline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="turnink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="turnteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="turnblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="turngold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="turnred" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="turnviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="turnmid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="561" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="11" y="73" width="1178" height="219" rx="12" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<rect x="11" y="300" width="1178" height="183" rx="12" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<rect x="11" y="491" width="1178" height="58" rx="12" fill="#fff8ef" stroke="none" stroke-width="1.25"/>
+<path d="M100 60 L100 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="13" y="10" width="174" height="50" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="100" y="40.95" font-size="17" fill="#182E44" font-weight="700" text-anchor="middle">用户 / 实际使用者</text>
+<path d="M297 60 L297 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="210" y="10" width="174" height="50" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="297" y="40.95" font-size="17" fill="#182E44" font-weight="700" text-anchor="middle">Runtime 与宿主</text>
+<path d="M500 60 L500 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="413" y="10" width="174" height="50" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="500" y="40.95" font-size="17" fill="#067969" font-weight="700" text-anchor="middle">Liaison</text>
+<path d="M700 60 L700 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="613" y="10" width="174" height="50" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="700" y="40.95" font-size="17" fill="#067969" font-weight="700" text-anchor="middle">研究 Worker</text>
+<path d="M895 60 L895 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="808" y="10" width="174" height="50" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="895" y="40.95" font-size="17" fill="#2756ae" font-weight="700" text-anchor="middle">Manager</text>
+<path d="M1097 60 L1097 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="1010" y="10" width="174" height="50" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="1097" y="40.95" font-size="17" fill="#2756ae" font-weight="700" text-anchor="middle">正式 Worker</text>
+<path d="M100 108 L297 108" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnteal)"/>
+<circle cx="100" cy="108" r="3.8" fill="#067969"/>
+<rect x="129.5" y="83" width="138" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="198.5" y="100" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">确认目标和权限</text>
+<path d="M297 143 L500 143" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnteal)"/>
+<circle cx="297" cy="143" r="3.8" fill="#067969"/>
+<rect x="321" y="118" width="155" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="398.5" y="135" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">新事实 · 领取检查</text>
+<path d="M500 178 L297 178" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnteal)"/>
+<circle cx="500" cy="178" r="3.8" fill="#067969"/>
+<rect x="310" y="153" width="177" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="398.5" y="170" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">冻结实验 / 申请研究单</text>
+<path d="M297 213 L700 213" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnteal)"/>
+<circle cx="297" cy="213" r="3.8" fill="#067969"/>
+<rect x="404" y="188" width="189" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="498.5" y="205" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">校验后按原作业号发送</text>
+<path d="M700 248 L297 248" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#turnteal)"/>
+<circle cx="700" cy="248" r="3.8" fill="#067969"/>
+<rect x="389.5" y="223" width="218" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="498.5" y="240" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">按原作业号登记反例与凭据</text>
+<path d="M297 281 L500 281" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#turnteal)"/>
+<circle cx="297" cy="281" r="3.8" fill="#067969"/>
+<rect x="316" y="256" width="165" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="398.5" y="273" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">读取结果，独立判断</text>
+<path d="M500 334 L895 334" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnblue)"/>
+<circle cx="500" cy="334" r="3.8" fill="#2756ae"/>
+<rect x="577" y="309" width="241" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="697.5" y="326" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">通过提案记录交接，等待承接</text>
+<path d="M895 369 L297 369" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnblue)"/>
+<circle cx="895" cy="369" r="3.8" fill="#2756ae"/>
+<rect x="500.5" y="344" width="191" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="596" y="361" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">记录承接与原操作号</text>
+<path d="M895 404 L1097 404" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnblue)"/>
+<circle cx="895" cy="404" r="3.8" fill="#2756ae"/>
+<rect x="938.5" y="379" width="115" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="996" y="396" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">原流程派发</text>
+<path d="M1097 439 L895 439" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#turnblue)"/>
+<circle cx="1097" cy="439" r="3.8" fill="#2756ae"/>
+<rect x="923" y="414" width="146" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="996" y="431" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">提交成果与验证</text>
+<path d="M895 474 L297 474" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnblue)"/>
+<circle cx="895" cy="474" r="3.8" fill="#2756ae"/>
+<rect x="469" y="449" width="254" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="596" y="466" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">独立复核，按提交版本记录决定</text>
+<path d="M100 529 L297 529" stroke="#9e5517" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turngold)"/>
+<circle cx="100" cy="529" r="3.8" fill="#9e5517"/>
+<rect x="131" y="504" width="135" height="22" rx="4" fill="#fff8ef" stroke="none" stroke-width="1.25"/>
+<text x="198.5" y="521" font-size="15.7" fill="#9e5517" font-weight="600" text-anchor="middle">发生真实试用</text>
+<path d="M297 529 L500 529" stroke="#9e5517" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#turngold)"/>
+<circle cx="297" cy="529" r="3.8" fill="#9e5517"/>
+<rect x="326" y="504" width="145" height="22" rx="4" fill="#fff8ef" stroke="none" stroke-width="1.25"/>
+<text x="398.5" y="521" font-size="15.7" fill="#9e5517" font-weight="600" text-anchor="middle">反馈触发再判断</text>
+<text x="1145" y="108" font-size="16.5" fill="#067969" font-weight="700" text-anchor="end">研究阶段</text>
+<text x="1145" y="142" font-size="16" fill="#526579" font-weight="450" text-anchor="end">可以决定不做</text>
+<text x="32" y="333" font-size="16.5" fill="#2756ae" font-weight="700" text-anchor="start">正式交付</text>
+<text x="1150" y="527" font-size="16.5" fill="#9e5517" font-weight="650" text-anchor="end">验收通过 ≠ 用户采用</text>
+</svg>

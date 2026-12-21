@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-labelledby="coordTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="coordTitle">运行架构。用户授权 Liaison 独立研究，Manager 只接正式交付，反馈回到目标。</title><defs><marker id="coordline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="coordink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="coordteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="coordblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="coordgold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="coordred" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="coordviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="coordmid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="450" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="216" y="17" width="416" height="328" rx="18" fill="#f2faf7" stroke="#c8e6dc" stroke-width="1.25"/>
+<rect x="759" y="17" width="420" height="328" rx="18" fill="#f3f7ff" stroke="#d7e2f7" stroke-width="1.25"/>
+<text x="238" y="50" font-size="19" fill="#067969" font-weight="700" text-anchor="start">研究  /  Liaison 负责</text>
+<text x="780" y="50" font-size="19" fill="#2756ae" font-weight="700" text-anchor="start">交付  /  Manager 负责</text>
+<rect x="18" y="82" width="160" height="90" rx="13" fill="#182E44" stroke="#182E44" stroke-width="1.25"/>
+<text x="98" y="121.65" font-size="19" fill="#fff" font-weight="700" text-anchor="middle">用户</text>
+<text x="98" y="146.65" font-size="15.7" fill="#c9dbe6" font-weight="450" text-anchor="middle">确认目标与授权</text>
+<path d="M178 127 L248 127" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordteal)"/>
+<rect x="248" y="82" width="352" height="90" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="424" y="122.35" font-size="21" fill="#067969" font-weight="700" text-anchor="middle">Liaison</text>
+<text x="424" y="147.35" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">自选问题  ·  查证假设  ·  决定是否继续</text>
+<path d="M600 127 L790 127" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordblue)"/>
+<text x="695" y="112" font-size="16" fill="#2756ae" font-weight="650" text-anchor="middle">必要时提案</text>
+<text x="695" y="153" font-size="15" fill="#526579" font-weight="500" text-anchor="middle">可拒绝或延期</text>
+<rect x="790" y="82" width="358" height="90" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="969" y="122.35" font-size="21" fill="#2756ae" font-weight="700" text-anchor="middle">Manager</text>
+<text x="969" y="147.35" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">决定承接  ·  正式派工  ·  独立验收</text>
+<rect x="248" y="242" width="352" height="80" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="424" y="276.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">研究专用动态 Worker</text>
+<text x="424" y="301.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">只读材料包  /  隔离验证</text>
+<rect x="790" y="242" width="358" height="80" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="969" y="276.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">正式业务 Worker</text>
+<text x="969" y="301.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">沿用原任务卡、提交与返工</text>
+<path d="M309 172 L309 241" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordteal)"/>
+<text x="326" y="213" font-size="16" fill="#067969" font-weight="600" text-anchor="start">直接派单</text>
+<path d="M535 242 L535 173" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordteal)"/>
+<text x="519" y="213" font-size="16" fill="#067969" font-weight="600" text-anchor="end">返回反例</text>
+<path d="M852 172 L852 241" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordblue)"/>
+<text x="867" y="213" font-size="16" fill="#2756ae" font-weight="600" text-anchor="start">正式执行</text>
+<path d="M1087 242 L1087 173" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordblue)"/>
+<text x="1071" y="213" font-size="16" fill="#2756ae" font-weight="600" text-anchor="end">交付证据</text>
+<rect x="18" y="242" width="160" height="80" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="98" y="276.3" font-size="18" fill="#9e5517" font-weight="700" text-anchor="middle">真实反馈</text>
+<text x="98" y="301.3" font-size="15" fill="#526579" font-weight="450" text-anchor="middle">使用或放弃</text>
+<path d="M98 242 V204 H230 V153 H247" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#coordgold)"/>
+<path d="M1148 127 H1163 V365 H98 V323" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#coordgold)"/>
+<rect x="456" y="349" width="364" height="31" rx="6" fill="#fff" stroke="none" stroke-width="1.25"/>
+<text x="638" y="370" font-size="16" fill="#9e5517" font-weight="650" text-anchor="middle">正式交付后，继续观察实际采用与质量</text>
+<text x="694" y="276" font-size="16" fill="#526579" font-weight="650" text-anchor="middle">身份分开</text>
+<text x="694" y="302" font-size="16" fill="#526579" font-weight="650" text-anchor="middle">共享名额</text>
+<rect x="18" y="391" width="1161" height="47" rx="10" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="41" y="421" font-size="17" fill="#182E44" font-weight="700" text-anchor="start">Runtime  /  MCP</text>
+<text x="270" y="421" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">身份与授权</text>
+<text x="463" y="421" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">目标与证据</text>
+<text x="659" y="421" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">容量与去重</text>
+<text x="856" y="421" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">回执与恢复</text>
+<text x="1065" y="421" font-size="16" fill="#9e5517" font-weight="600" text-anchor="middle">按需唤醒待验证</text>
+</svg>

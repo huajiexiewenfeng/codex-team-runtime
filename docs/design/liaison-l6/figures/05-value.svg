@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="444" viewBox="0 0 1200 444" role="img" aria-labelledby="valueTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="valueTitle">同一批已结束任务，比较三种研究方式，逐层判断是否改变真实决定。</title><defs><marker id="valueline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="valueink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="valueteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="valueblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="valuegold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="valuered" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="valueviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="valuemid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="444" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="18" y="119" width="184" height="94" rx="13" fill="#182E44" stroke="#182E44" stroke-width="1.25"/>
+<text x="110" y="160.65" font-size="19" fill="#fff" font-weight="700" text-anchor="middle">历史案例</text>
+<text x="110" y="185.65" font-size="15.7" fill="#c9dbe6" font-weight="450" text-anchor="middle">含通过与返工</text>
+<path d="M202 166 H229 V56 H259" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueline)"/>
+<path d="M229 166 L259 166" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueline)"/>
+<path d="M229 166 V276 H259" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueline)"/>
+<circle cx="229" cy="166" r="4" fill="#8596a7"/>
+<rect x="260" y="15" width="270" height="82" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="395" y="50.3" font-size="18" fill="#182E44" font-weight="700" text-anchor="middle">B0  程序统计</text>
+<text x="395" y="75.3" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">计数、规则和去重</text>
+<rect x="260" y="125" width="270" height="82" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="395" y="160.3" font-size="18" fill="#067969" font-weight="700" text-anchor="middle">B1  Liaison 自查</text>
+<text x="395" y="185.3" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">同一批材料，独立判断</text>
+<rect x="260" y="235" width="270" height="82" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="395" y="270.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">B2  增加研究 Worker</text>
+<text x="395" y="295.3" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">查反例或批量复验</text>
+<path d="M530 56 H566 V166 H607" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueline)"/>
+<path d="M530 166 L566 166" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M530 276 H566 V166" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="566" cy="166" r="4" fill="#8596a7"/>
+<rect x="608" y="119" width="230" height="94" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="723" y="160.3" font-size="18" fill="#182E44" font-weight="700" text-anchor="middle">核对预留样本结果</text>
+<text x="723" y="185.3" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">逐例检查误报与漏报</text>
+<path d="M838 166 L918 166" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueteal)"/>
+<rect x="919" y="119" width="262" height="94" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="1050" y="160.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">决定是否改变？</text>
+<text x="1050" y="185.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">保留原计划和行动凭据</text>
+<text x="1050" y="50" font-size="17" fill="#067969" font-weight="650" text-anchor="middle">V1  发现新证据</text>
+<text x="1050" y="79" font-size="17" fill="#067969" font-weight="650" text-anchor="middle">V2  改变真实行动</text>
+<path d="M1050 213 V234 H1050 V248" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valuegold)"/>
+<rect x="919" y="249" width="262" height="68" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="1050" y="276.95" font-size="17" fill="#9e5517" font-weight="700" text-anchor="middle">V4  投用后再看效果</text>
+<text x="1050" y="301.95" font-size="15" fill="#526579" font-weight="450" text-anchor="middle">真实使用与质量随访</text>
+<rect x="18" y="349" width="1164" height="76" rx="11" fill="#f2f6fd" stroke="#d6e0f1" stroke-width="1.25"/>
+<text x="44" y="381" font-size="18" fill="#2756ae" font-weight="700" text-anchor="start">V3  专用 Worker 值得长期用吗？</text>
+<text x="44" y="406" font-size="16.5" fill="#526579" font-weight="500" text-anchor="start">只算 B2 相对 B1 的新贡献。脚本能得出同一决定时，留下脚本。</text>
+<rect x="906" y="372" width="245" height="30" rx="7" fill="#eaf1ff" stroke="none" stroke-width="1.25"/>
+<text x="1028.5" y="392.5" font-size="16" fill="#2756ae" font-weight="650" text-anchor="middle">记录新增成本与误判</text>
+<text x="723" y="251" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">先封存判断，后看答案</text>
+<text x="723" y="280" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">不影响在途验收</text>
+</svg>

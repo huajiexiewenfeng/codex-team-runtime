@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="418" viewBox="0 0 1200 418" role="img" aria-labelledby="lostTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="lostTitle">三条恢复路径。查明原操作后再继续，未知不重发。</title><defs><marker id="lostline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="lostink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="lostteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="lostblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="lostgold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="lostred" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="lostviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="lostmid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="418" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<text x="153" y="39" font-size="18" fill="#182E44" font-weight="650" text-anchor="middle">中断点</text>
+<text x="444" y="39" font-size="18" fill="#182E44" font-weight="650" text-anchor="middle">先做什么</text>
+<text x="737" y="39" font-size="18" fill="#182E44" font-weight="650" text-anchor="middle">依据</text>
+<text x="1039" y="39" font-size="18" fill="#182E44" font-weight="650" text-anchor="middle">下一步</text>
+<rect x="13" y="56" width="1174" height="101" rx="13" fill="#f7f9fc" stroke="none" stroke-width="1.25"/>
+<rect x="28" y="63" width="250" height="86" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="153" y="100.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">未获发送许可</text>
+<text x="153" y="125.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">宿主离线或暂不可用</text>
+<rect x="321" y="63" width="247" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="444.5" y="100.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">保留原待办</text>
+<text x="444.5" y="125.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">未获许可才可撤回预留</text>
+<rect x="612" y="63" width="250" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="737" y="100.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">重查同一份委托</text>
+<text x="737" y="125.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">身份、绑定、额度仍有效</text>
+<rect x="908" y="63" width="262" height="86" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="1039" y="100.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">恢复原检查</text>
+<text x="1039" y="125.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">不创建第二份实验</text>
+<path d="M278 106 L320 106" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostteal)"/>
+<path d="M568 106 L611 106" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostteal)"/>
+<path d="M862 106 L907 106" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostteal)"/>
+<rect x="13" y="168" width="1174" height="101" rx="13" fill="#fffbf2" stroke="none" stroke-width="1.25"/>
+<rect x="28" y="175" width="250" height="86" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="153" y="212.65" font-size="19" fill="#9e5517" font-weight="700" text-anchor="middle">可能已发出</text>
+<text x="153" y="237.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">原生回执丢失</text>
+<rect x="321" y="175" width="247" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="444.5" y="212.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">封存本作业</text>
+<text x="444.5" y="237.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">不换人、不超时重发</text>
+<rect x="612" y="175" width="250" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="737" y="212.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">按原尝试号查证</text>
+<text x="737" y="237.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">核对轮次、结果与终态</text>
+<rect x="908" y="175" width="262" height="86" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="1039" y="212.65" font-size="19" fill="#9e5517" font-weight="700" text-anchor="middle">无法确定就等待</text>
+<text x="1039" y="237.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">只冻结受影响的资源</text>
+<path d="M278 218 L320 218" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostgold)"/>
+<path d="M568 218 L611 218" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostgold)"/>
+<path d="M862 218 L907 218" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostgold)"/>
+<rect x="13" y="280" width="1174" height="101" rx="13" fill="#f7f9fc" stroke="none" stroke-width="1.25"/>
+<rect x="28" y="287" width="250" height="86" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="153" y="324.65" font-size="19" fill="#2756ae" font-weight="700" text-anchor="middle">业务映射缺失</text>
+<text x="153" y="349.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">可能已经正式建单</text>
+<rect x="321" y="287" width="247" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="444.5" y="324.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">查原操作号</text>
+<text x="444.5" y="349.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">连同冻结的任务内容核对</text>
+<rect x="612" y="287" width="250" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="737" y="324.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">找到真实业务事件</text>
+<text x="737" y="349.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">绑定团队、轮次及任务</text>
+<rect x="908" y="287" width="262" height="86" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="1039" y="324.65" font-size="19" fill="#2756ae" font-weight="700" text-anchor="middle">只补映射</text>
+<text x="1039" y="349.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">不重复派发业务任务</text>
+<path d="M278 330 L320 330" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostblue)"/>
+<path d="M568 330 L611 330" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostblue)"/>
+<path d="M862 330 L907 330" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostblue)"/>
+<text x="600" y="407" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">只有证明确实未执行且再次通过授权核对，才能为原作业安排下一次尝试。</text>
+</svg>

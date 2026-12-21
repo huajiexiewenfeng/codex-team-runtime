@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="434" viewBox="0 0 1200 434" role="img" aria-labelledby="autoTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="autoTitle">自主性验收。区分发现变化、宿主唤醒、独立判断和真实结果。</title><defs><marker id="autoline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="autoink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="autoteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="autoblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="autogold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="autored" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="autoviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="automid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="434" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="22" y="59" width="190" height="80" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="117" y="93.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">检查来源</text>
+<text x="117" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">仅限已授权团队</text>
+<path d="M212 99 L265 99" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#autoblue)"/>
+<rect x="266" y="59" width="190" height="80" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="361" y="93.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">记录待办</text>
+<text x="361" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">新事件去重</text>
+<path d="M456 99 L511 99" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#autoblue)"/>
+<rect x="512" y="59" width="190" height="80" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="607" y="93.65" font-size="19" fill="#2756ae" font-weight="700" text-anchor="middle">精确唤醒</text>
+<text x="607" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">核对原生轮次</text>
+<path d="M702 99 L753 99" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#autoteal)"/>
+<rect x="754" y="59" width="190" height="80" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="849" y="93.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">自主选题</text>
+<text x="849" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">核验一个假设</text>
+<path d="M944 99 L989 99" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#autoteal)"/>
+<rect x="990" y="59" width="190" height="80" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="1085" y="93.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">记录决定</text>
+<text x="1085" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">留下复看条件</text>
+<text x="238" y="32" font-size="17" fill="#526579" font-weight="700" text-anchor="middle">程序发现变化</text>
+<text x="607" y="32" font-size="17" fill="#2756ae" font-weight="700" text-anchor="middle">A1  /  宿主实际执行</text>
+<text x="965" y="32" font-size="17" fill="#067969" font-weight="700" text-anchor="middle">A2  /  无人催办也能推进</text>
+<path d="M117 139 V176 H192 V209" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#autoline)"/>
+<path d="M607 139 V209" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#autogold)"/>
+<path d="M849 139 V176 H1005 V209" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#autoteal)"/>
+<rect x="22" y="211" width="349" height="90" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="196.5" y="250.64999999999998" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">没有新事实</text>
+<text x="196.5" y="275.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">只做程序检查，模型调用为 0</text>
+<rect x="426" y="211" width="361" height="90" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="606.5" y="250.64999999999998" font-size="19" fill="#9e5517" font-weight="700" text-anchor="middle">忙碌、未加载或回执不明</text>
+<text x="606.5" y="275.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">等待或核对，不能标成已经处理</text>
+<rect x="830" y="211" width="350" height="90" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="1005" y="250.64999999999998" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">没有值得立项的问题</text>
+<text x="1005" y="275.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">记下反证与重开条件，可主动停止</text>
+<rect x="22" y="336" width="1158" height="75" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="50" y="367" font-size="17" fill="#182E44" font-weight="700" text-anchor="start">前台能自选问题</text>
+<text x="50" y="392" font-size="16" fill="#526579" font-weight="500" text-anchor="start">只证明 A0</text>
+<path d="M330 351 L330 396" stroke="#cedae5" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="367" y="367" font-size="17" fill="#2756ae" font-weight="700" text-anchor="start">只有队列返回成功</text>
+<text x="367" y="392" font-size="16" fill="#526579" font-weight="500" text-anchor="start">不能证明已唤醒</text>
+<path d="M675 351 L675 396" stroke="#cedae5" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="710" y="367" font-size="17" fill="#067969" font-weight="700" text-anchor="start">同一事件只允许一次有效处理</text>
+<text x="710" y="392" font-size="16" fill="#526579" font-weight="500" text-anchor="start">中断后按原记录续接，避免重复工作</text>
+</svg>

@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>L6 Liaison · 设计与验收 2.0</title><style>*{box-sizing:border-box}html{scroll-padding-top:82px;color-scheme:light}
+body{margin:0;background:#f4f7fa;color:#142d43;font:16px/1.67 "Microsoft YaHei UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+header{background:#fff;border-bottom:1px solid #d8e3ed;position:sticky;top:0;z-index:5}
+.bar{margin:0 auto;max-width:1360px;display:flex;align-items:center;gap:28px;padding:0 30px;min-height:65px}
+.brand{font-size:17px;letter-spacing:-.35px;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.brand i{background:#153952;color:#fff;font:bold 18px/35px Consolas,monospace;width:38px;text-align:center;border-radius:9px}
+nav{display:flex;align-items:center;gap:5px;margin:auto}a{color:#1b589e;text-decoration:none}a:hover{text-decoration:underline}
+nav a{font-size:15px;color:#4c6073;padding:8px 13px;white-space:nowrap;border-radius:8px;font-weight:550}nav a:hover{background:#edf1f5;text-decoration:none}a:focus-visible,summary:focus-visible{outline:3px solid #4e88e9;outline-offset:2px}
+.status{color:#965412;background:#fff4e1;border:1px solid #f2dfbe;border-radius:7px;padding:4px 10px;font-size:13px;white-space:nowrap}
+main{max-width:1296px;padding:0 28px 56px;margin:auto}section{display:none;scroll-margin-top:0}section:target,body:not(:has(main section:target)) #arch{display:block}
+.intro{display:flex;align-items:center;justify-content:space-between;gap:26px;margin:24px 0 16px}
+h1{font-size:clamp(23px,2.06vw,31px);line-height:1.35;letter-spacing:-.7px;margin:0 0 6px}p{margin:0 0 12px}.intro p{color:#4a6076;margin:0;font-size:16px}
+.idx{white-space:nowrap;color:#256760;letter-spacing:.8px;font-size:14px;font-weight:700}
+figure{margin:0;background:white;border:1px solid #d9e3ed;border-radius:17px;box-shadow:0 4px 12px #16314604;padding:8px 10px}
+figure svg{width:100%;height:auto;display:block;margin:auto;max-height:535px}
+.trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0;margin:16px 0 20px;padding:4px 0}
+.trio div{border-left:3px solid #99b4ca;padding:1px 17px}.trio div:first-child{border-color:#168170}.trio div:nth-child(2){border-color:#4979c1}.trio div:last-child{border-color:#ce8e43}
+.trio strong{display:block;font-size:16px;margin-bottom:3px}.trio p{font-size:15px;color:#475f76;margin:0}
+details{background:white;border:1px solid #dae3ec;border-radius:12px;margin:9px 0;overflow:hidden}
+summary{font-weight:600;color:#274966;font-size:16px;cursor:pointer;list-style:none;padding:12px 19px;display:flex;align-items:center;gap:16px}
+summary:hover,details[open]>summary{background:#eef5fa}summary:after{content:'＋';margin-left:auto;font-size:18px;color:#516881}details[open]>summary:after{content:'−'}
+article{padding:12px 24px 25px;overflow-wrap:anywhere}article p{margin-top:12px}article h2{font-size:22px;margin:18px 0 10px}article h3{font-size:19px;color:#144362;margin:22px 0 8px}article a:hover{text-decoration:underline}
+article table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #dce5ed;border-radius:10px;overflow:hidden;margin:14px 0 20px;font-size:15px;line-height:1.75}th,td{text-align:left;padding:12px 15px;vertical-align:top;border-bottom:1px solid #dfe7ee}tr:last-child td{border-bottom:0}th{color:#375674;background:#f1f6fb}
+td:first-child{font-weight:600;min-width:160px}tr:nth-child(even) td{background:#fafcfd}blockquote{border-left:4px solid #52a196;background:#f3fbf8;padding:6px 20px;margin:14px 0}li{margin-bottom:10px}code{font:94% Consolas,monospace;background:#eff4f8;border-radius:4px;padding:2px 4px}
+.map{padding:24px 30px}.map .stage{display:grid;grid-template-columns:180px 1fr 34px 1fr;gap:17px;align-items:center;padding:15px 0;border-bottom:1px solid #e2e8ee}.map .stage:last-child{border:0}.stage b{font-size:18px;letter-spacing:.2px}.stage div{border-radius:11px;padding:12px 18px;background:#e7f6f0;color:#135e52;font-weight:650}.stage div:last-child{color:#264f96;background:#edf3ff}.stage span{font-size:28px;color:#667d90;text-align:center}.stage small{display:block;font-size:15px;font-weight:400;color:#425c72}.end{display:flex;justify-content:space-between;color:#66778b;font-size:13px;margin:24px 0 0}
+@media(max-width:1220px){nav a{font-size:14px;padding:8px}.bar{gap:12px;padding:0 16px}.intro{margin-top:16px}main{padding-inline:20px}.idx{display:none}}
+@media print{header,.idx{display:none}main section{display:block!important;break-before:page}figure,tbody tr{break-inside:avoid}article{padding-inline:5px}details{overflow:visible}summary:after{display:none}}
+body:has(#arch:target) #to-arch,body:has(#sequence:target) #to-sequence,body:has(#recovery:target) #to-recovery,body:has(#autonomy:target) #to-autonomy,body:has(#value:target) #to-value,body:has(#isolation:target) #to-isolation,body:has(#roadmap:target) #to-roadmap,body:not(:has(main section:target)) #to-arch{background:#dff4ee;color:#086454}</style></head><body>
+<header><div class="bar"><b class="brand"><i>L6</i>Liaison 2.0</b><nav aria-label="设计视图"><a id="to-arch" href="#arch">运行架构</a><a id="to-sequence" href="#sequence">交接时序</a><a id="to-recovery" href="#recovery">中断恢复</a><a id="to-autonomy" href="#autonomy">A · 自主性</a><a id="to-value" href="#value">V · 研究价值</a><a id="to-isolation" href="#isolation">I · 业务隔离</a><a id="to-roadmap" href="#roadmap">试点与回退</a></nav><b class="status">设计稿 · 未实测</b></div></header>
+<main><section id="arch" aria-label="运行架构"><div class="intro"><div><h1>让 Liaison 自主查证，Manager 专注交付</h1><p>用户只定方向和授权。Liaison 可直接调用一名研究专用 Worker，正式业务仍由 Manager 决定。</p></div><b class="idx">L6 / 设计取舍</b></div>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-labelledby="coordTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="coordTitle">运行架构。用户授权 Liaison 独立研究，Manager 只接正式交付，反馈回到目标。</title><defs><marker id="coordline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="coordink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="coordteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="coordblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="coordgold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="coordred" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="coordviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="coordmid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="450" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="216" y="17" width="416" height="328" rx="18" fill="#f2faf7" stroke="#c8e6dc" stroke-width="1.25"/>
+<rect x="759" y="17" width="420" height="328" rx="18" fill="#f3f7ff" stroke="#d7e2f7" stroke-width="1.25"/>
+<text x="238" y="50" font-size="19" fill="#067969" font-weight="700" text-anchor="start">研究  /  Liaison 负责</text>
+<text x="780" y="50" font-size="19" fill="#2756ae" font-weight="700" text-anchor="start">交付  /  Manager 负责</text>
+<rect x="18" y="82" width="160" height="90" rx="13" fill="#182E44" stroke="#182E44" stroke-width="1.25"/>
+<text x="98" y="121.65" font-size="19" fill="#fff" font-weight="700" text-anchor="middle">用户</text>
+<text x="98" y="146.65" font-size="15.7" fill="#c9dbe6" font-weight="450" text-anchor="middle">确认目标与授权</text>
+<path d="M178 127 L248 127" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordteal)"/>
+<rect x="248" y="82" width="352" height="90" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="424" y="122.35" font-size="21" fill="#067969" font-weight="700" text-anchor="middle">Liaison</text>
+<text x="424" y="147.35" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">自选问题  ·  查证假设  ·  决定是否继续</text>
+<path d="M600 127 L790 127" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordblue)"/>
+<text x="695" y="112" font-size="16" fill="#2756ae" font-weight="650" text-anchor="middle">必要时提案</text>
+<text x="695" y="153" font-size="15" fill="#526579" font-weight="500" text-anchor="middle">可拒绝或延期</text>
+<rect x="790" y="82" width="358" height="90" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="969" y="122.35" font-size="21" fill="#2756ae" font-weight="700" text-anchor="middle">Manager</text>
+<text x="969" y="147.35" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">决定承接  ·  正式派工  ·  独立验收</text>
+<rect x="248" y="242" width="352" height="80" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="424" y="276.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">研究专用动态 Worker</text>
+<text x="424" y="301.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">只读材料包  /  隔离验证</text>
+<rect x="790" y="242" width="358" height="80" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="969" y="276.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">正式业务 Worker</text>
+<text x="969" y="301.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">沿用原任务卡、提交与返工</text>
+<path d="M309 172 L309 241" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordteal)"/>
+<text x="326" y="213" font-size="16" fill="#067969" font-weight="600" text-anchor="start">直接派单</text>
+<path d="M535 242 L535 173" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordteal)"/>
+<text x="519" y="213" font-size="16" fill="#067969" font-weight="600" text-anchor="end">返回反例</text>
+<path d="M852 172 L852 241" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordblue)"/>
+<text x="867" y="213" font-size="16" fill="#2756ae" font-weight="600" text-anchor="start">正式执行</text>
+<path d="M1087 242 L1087 173" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#coordblue)"/>
+<text x="1071" y="213" font-size="16" fill="#2756ae" font-weight="600" text-anchor="end">交付证据</text>
+<rect x="18" y="242" width="160" height="80" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="98" y="276.3" font-size="18" fill="#9e5517" font-weight="700" text-anchor="middle">真实反馈</text>
+<text x="98" y="301.3" font-size="15" fill="#526579" font-weight="450" text-anchor="middle">使用或放弃</text>
+<path d="M98 242 V204 H230 V153 H247" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#coordgold)"/>
+<path d="M1148 127 H1163 V365 H98 V323" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#coordgold)"/>
+<rect x="456" y="349" width="364" height="31" rx="6" fill="#fff" stroke="none" stroke-width="1.25"/>
+<text x="638" y="370" font-size="16" fill="#9e5517" font-weight="650" text-anchor="middle">正式交付后，继续观察实际采用与质量</text>
+<text x="694" y="276" font-size="16" fill="#526579" font-weight="650" text-anchor="middle">身份分开</text>
+<text x="694" y="302" font-size="16" fill="#526579" font-weight="650" text-anchor="middle">共享名额</text>
+<rect x="18" y="391" width="1161" height="47" rx="10" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="41" y="421" font-size="17" fill="#182E44" font-weight="700" text-anchor="start">Runtime  /  MCP</text>
+<text x="270" y="421" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">身份与授权</text>
+<text x="463" y="421" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">目标与证据</text>
+<text x="659" y="421" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">容量与去重</text>
+<text x="856" y="421" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">回执与恢复</text>
+<text x="1065" y="421" font-size="16" fill="#9e5517" font-weight="600" text-anchor="middle">按需唤醒待验证</text>
+</svg>
+</figure>
+<div class="trio"><div><strong>探索独立</strong><p>可自主选题、委派查证，也可以决定不做。</p></div><div><strong>资源共享</strong><p>研究占用一个动态名额，不借活跃业务会话。</p></div><div><strong>实际边界</strong><p>宿主唤醒与权限隔离仍待验证。</p></div></div>
+<details id="ch0"><summary>三项验收总览</summary><article><p><strong>Codex Team Runtime　/　架构与验收评审稿　/　2026-12-21　/　未开发，未启用</strong></p>
+<p><strong>推荐方案</strong>　用户确认一次方向和允许的动作。Liaison 负责发现问题，能在授权内直接派一名研究专用动态 Worker 查证。只有需要正式开发、试用或改变交付流程时才交 Manager 决定。业务交付结束后，Liaison 继续追踪实际效果，也可以用证据建议停止投入。</p>
+<p><strong>第一轮只回答一个产品问题</strong>　你没有预先给出解法，也没有在几个窗口之间催办时，Liaison 能否发现值得研究的现象、获得新证据，让你或 Manager 改变一次真实决定？</p>
+<table>
+<thead>
+<tr>
+<th>评审问题</th>
+<th>最小通过证据</th>
+<th>不满足时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A　自主性</strong>　不开聊天，能继续吗？</td>
+<td>授权后的真实新事件触发精确 Liaison 会话。无需人点窗或转发，出现一次自主选择、实际查证、结论与下一条件。重复事件不重复执行</td>
+<td>只保留已证明可用的前台探索，未消费事件明确待办</td>
+</tr>
+<tr>
+<td><strong>V　研究价值</strong>　多做研究值得吗？</td>
+<td>决策人因新证据实际改变一次选择。另验专用 Worker 相比脚本和 Liaison 独立分析是否有值得其成本的增量</td>
+<td>同样结果交给更便宜的方法。机会不足保留未知，不默认推荐派单</td>
+</tr>
+<tr>
+<td><strong>I　业务隔离</strong>　研究失败会影响交付吗？</td>
+<td>真实约束下越权尝试被拒，失回执只隔离相关研究作业。正式派发、提交、提醒和验收正常，业务 Worker 启动、恢复、汇报增量均为零</td>
+<td>停止对应研究许可，保留核对能力。不得以平均收益抵消一次越权或双派</td>
+</tr>
+</tbody>
+</table>
+<p><strong>三种结论相互独立。</strong> A 通过只说明能自主推进，V 通过只说明在这个场景中值得做，I 是放行条件。要声称“独立研究 Worker 在无人值守时产生了真实价值”，还需同一条真实案例链同时满足 A、V 的 Worker 增量要求和 I。以下场景、时限与指标均为设计建议，不是实测或新的操作授权。</p>
+</article></details>
+<details id="ch1"><summary>源码基线、角色职责与两轮评审取舍</summary><article><h2>1. 运行架构与证据基线</h2>
+<h3>1.1 与第一版相比，改了什么</h3>
+<table>
+<thead>
+<tr>
+<th>两轮评审中的分歧</th>
+<th>2.0 取舍</th>
+<th>代价与重新考虑条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>是否直接借用空闲业务 Worker</td>
+<td>共享容量管理，研究身份与业务会话分开。首期一队、一目标、一关键实验、至多一名专用成员并发</td>
+<td>会占一个名额。先记录研究排队和业务容量不足，出现实际瓶颈才评估更多供给</td>
+</tr>
+<tr>
+<td>是否等到最后再验证主动唤醒</td>
+<td>将隔离宿主可行性前置，与历史价值回放并行。生产无人值守仍单独放行</td>
+<td>早发现不可行性，价值实验不依赖后台能力</td>
+</tr>
+<tr>
+<td>首测是否直接影响在途审查</td>
+<td>先用已结束任务找反例，保留正常通过样本。正式 Manager 独立验收</td>
+<td>避免先看到模型清单而忽视其他问题。真实改进仍要经后续试用</td>
+</tr>
+<tr>
+<td>消息超时、手工清理、收益门槛</td>
+<td>已可能发送就查原操作，不靠超时解锁。拒绝无依据的固定误报率、提速比例和强制人工秒表</td>
+<td>个别研究槽位可能长期冻结。保留明确核对责任人及恢复证据</td>
+</tr>
+<tr>
+<td>如何对用户呈现</td>
+<td>一张目标卡，一份决定记录。复杂证据按需展开</td>
+<td>不增加日常操作入口，不在只读工作台里悄悄加入业务审批</td>
+</tr>
+</tbody>
+</table>
+<p>Gemini 在同一会话对脱敏设计稿做了初审和复议，源码核对由 Codex 完成。本稿保留不同意见中可验证的部分。原任务书限制 Liaison 指挥 Worker，按用户后续要求改为<strong>只有正式业务由 Manager 派发，获准的研究作业可由 Liaison 独立派发</strong>。</p>
+<h3>1.2 哪些可以复用，哪里仍缺能力</h3>
+<p>源码基线为 <a href="https://github.com/huajiexiewenfeng/codex-team-runtime/commit/973d89c5d9d23caeca34cebcf41a104103740648">973d89c</a>。公开版不包含设备与团队运行快照。不得假定源代码、安装包和已加载会话始终同版。下表中“建议”均待实现。</p>
+<table>
+<thead>
+<tr>
+<th>接入点</th>
+<th>现有事实</th>
+<th>建议改动与兼容约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/skills/manager-session/SKILL.md#L40-L60">角色规则</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/python/src/codex_team_context/team_policy.py#L10-L49">策略</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/python/src/codex_team_context/team_registry.py#L649-L680">回执</a></td>
+<td>当前策略 v2 禁 Liaison 指挥 Worker 或子代理。就绪校验涉及策略版本</td>
+<td>为选定角色另加可撤销的研究能力版本，按绑定投影一致职责。普通成员不全员重签</td>
+</tr>
+<tr>
+<td><a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/python/src/codex_team_context/server.py#L93-L184">身份与工具</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/python/src/codex_team_context/team_registry.py#L183-L261">Registry</a></td>
+<td>已有身份读取和工具注册，池管理仍要求 Manager</td>
+<td>单独提供探索入口。普通 <code>team_context.read</code> 不加目标、不推游标、不发送</td>
+</tr>
+<tr>
+<td><a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/python/src/codex_team_context/dynamic_pool.py#L115-L175">动态池</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/runtime.mjs#L234-L235">派发条件</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/runtime.mjs#L301-L315">入队与开工</a></td>
+<td>池余量是可新增人数。正式分配检查角色、绑定、就绪、队列和占用</td>
+<td>新增专用名额类型及独立研究绑定，不把它伪装为未就绪正式 Worker。旧入口必须无法把它当业务成员</td>
+</tr>
+<tr>
+<td><a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/manager-dispatch-entry.mjs#L14-L24">E04 固定派发</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/worker-runtime.mjs#L21-L44">业务提交</a></td>
+<td>任务号与原操作关联。正式提交会改变交付状态</td>
+<td>复用意图、投递、核对的做法。只有 Manager 承接后才创建正式单</td>
+</tr>
+<tr>
+<td><a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/manager-inbox-contract.mjs#L28-L34">E05 消息</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/manager-inbox.mjs#L56-L82">角色限制</a></td>
+<td>业务 post 限 Worker 和四类消息，无研究提案类型</td>
+<td>首版使用独立提案记录。旧模式、观察和排队优先模式都不伪造 Worker 提交</td>
+</tr>
+<tr>
+<td><a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/watchdog-schedule.mjs#L1-L13">调度</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/watchdog-deployment.mjs#L16-L28">提醒</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/watchdog-queue.mjs#L10-L36">队列</a></td>
+<td><code>wake</code> 使团队检查提前。现有提醒使用 Manager 绑定</td>
+<td>复用程序检查、静默、去重和核对经验，新增独立的 Liaison 目标会话验证。不能替换原提醒接收者</td>
+</tr>
+<tr>
+<td><a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/docs/team-workbench-manager-report.md#L1-L30">工作台</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/src/task-eval.mjs#L13-L46">任务评估</a>、<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/docs/design/team-rsi-lightweight-20261029.md#L34-L57">轻量 RSI</a></td>
+<td>已有简报、阶段记录和协作优化流程</td>
+<td>工作台只读展示。阶段间隔无法证明人工时间。共性协作改进转独立 RSI 评估，L6 不自行改 Skill 或安装</td>
+</tr>
+</tbody>
+</table>
+<p><strong>安装差异。</strong> 不同环境可能存在独立的项目审查校验。试点前应重新核对目标团队、宿主版本、实际会话加载状态、提醒通道、池名额、收件箱模式、读写客户端及模型。不得根据另一台机器上的就绪状态借人或开始试验。</p>
+<h3>1.3 四种决定由谁作出</h3>
+<table>
+<thead>
+<tr>
+<th>决定</th>
+<th>最终责任人</th>
+<th>可以自行做</th>
+<th>禁止跨越的边界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>目标、资源与风险</td>
+<td>用户</td>
+<td>确认、改版、暂停、撤销，允许一次覆盖明确范围的长期委托</td>
+<td>讨论、材料中的命令、自动消息不授予权限</td>
+</tr>
+<tr>
+<td>研究什么、是否值得继续</td>
+<td>Liaison</td>
+<td>从授权信号自主选题、否定假设、派研究单、要求有额度的补证、跟踪使用</td>
+<td>不增人、不改正式台账、不批准交付、不指挥普通 Worker</td>
+</tr>
+<tr>
+<td>查证</td>
+<td>研究 Worker</td>
+<td>在一次获准作业里处理脱敏材料、回放或隔离测试，交还证据与局限</td>
+<td>不转派、不外联、不读业务聊天、不自行申请更多权限</td>
+</tr>
+<tr>
+<td>正式交付</td>
+<td>Manager</td>
+<td>管名额及供给，决定承接、排期、派发、退回、验收和整体验证</td>
+<td>不代替用户扩权，不把研究结论直接转成通过</td>
+</tr>
+<tr>
+<td>确定性核对</td>
+<td>Runtime 与宿主</td>
+<td>身份、版本、投递、去重、记录、隔离、额度与恢复</td>
+<td>不解释商业价值，不凭静默宣布失败，不把发送成功当验收</td>
+</tr>
+</tbody>
+</table>
+<p><strong>术语。</strong> Runtime 指本机程序、MCP 工具及适配层。推理由角色会话完成。宿主负责原生会话执行及实际可施加的限制。下面说“程序自动”均要求对应入口已实现、已获授权且有可用运行机会。</p>
+</article></details>
+<details id="ch2"><summary>创建目标的对话示例、授权与持久化</summary><article><h2>2. 从一句话到可以长期恢复的目标</h2>
+<h3>2.1 独立 Skill 的使用方式</h3>
+<p>建议增加按需加载的 <code>liaison-discovery</code>。仅在用户创建或修改目标、询问探索进展、已授权的探索检查点使用。原 Liaison 继续回答进度问题，日常问答不顺带立项。用户从其他聊天提出想法时可以拿到草稿，只有正确绑定的 Liaison 和可信确认入口能激活它。</p>
+<blockquote>
+<p><strong>用户</strong>　我每天验收时总有东西要打回去。希望少返工，质量不能降。<br />
+<strong>Liaison</strong>　我先找重复发生、可能提前发现的问题。现有验收全部保留。先看本队已结束任务的脱敏记录，必要时交给一名研究专用 Worker 复核，行吗？<br />
+<strong>用户</strong>　可以，试两周，不要碰正在开发的项目，也不要对外联系。<br />
+<strong>Liaison</strong>　我会保留长期目标。这两周只看已完成样本，在已批准的模型和额度内做离线验证。没有合格研究成员就先自己分析。后台唤醒和正式流程改动暂不开。到期给出继续、调整或停止的依据。</p>
+</blockquote>
+<p>这是未来用法示例。已有范围直接展示，只补会改变行动的缺口。用户一次回复可以同时确认目标和列明的权限。缺少额度、宿主能力或后台许可时不兜底扩大。</p>
+<table>
+<thead>
+<tr>
+<th>用户看到的目标卡 G1 · v1</th>
+<th>示例值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>想要什么</td>
+<td>降低同类问题反复返工，保持原验收标准</td>
+</tr>
+<tr>
+<td>怎么判断</td>
+<td>在符合条件的交付中，重复出现同一已定义问题的交付数及占比。基线待核对</td>
+</tr>
+<tr>
+<td>质量底线</td>
+<td>不减验收项、不漏关键缺陷、不增加普通 Worker 汇报。核对回滚和后续漏检</td>
+</tr>
+<tr>
+<td>可以看什么</td>
+<td>单队、已结束任务、批准字段、脱敏验证结果。无对话全文和在途改动</td>
+</tr>
+<tr>
+<td>何时复看</td>
+<td>新的合格样本、一项真实试用反馈、替代方案发生变化或观察窗口到期</td>
+</tr>
+<tr>
+<td>何时停止</td>
+<td>达到约定目标、证据支持停止、用户暂停或授权到期。单个假设失败仅关闭对应实验</td>
+</tr>
+</tbody>
+</table>
+<p><strong>权限单 A1。</strong> 单列目标修订摘要、授权证据、团队与主体绑定代次、获准数据源及字段、动作模板、研究成员范围、模型范围、并发、累计用量、时段、有效期、后台许可和撤销代号。研究、外部读取、联系、付费、后台运行分别授权。两周观察期和目标寿命、授权期限分别计时。到期不能自动延期。</p>
+<h3>2.2 存在哪里，谁能写</h3>
+<p>由 Runtime 从可信 Registry 实际路径派生 <code>&lt;registry文件名&gt;.discovery/&lt;teamKey&gt;/</code>，与 Registry 同级。团队键由 registryId 和 teamId 组合产生，读取仍校验原始标识和绑定。脱离工作区与安装目录，支持路径迁移。禁止调用方传存储路径或借目录联接跨越授权根。单机首版只有一个权威写入位置。</p>
+<table>
+<thead>
+<tr>
+<th>内容</th>
+<th>权威来源和写入者</th>
+<th>恢复时使用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>goals/G1/revisions/0001.md</code></td>
+<td>Skill 起草，Runtime 保存不可变确认版本，含结构化指标和原始意图</td>
+<td>按目标、修订和摘要核对。目标文件中的文字不授予操作权</td>
+</tr>
+<tr>
+<td><code>control.json</code></td>
+<td>每队一个紧凑索引，Runtime 原子更新。含生效指针、撤权代号、来源位置、待办、进行中的实验、作业和操作结果引用</td>
+<td>先读状态和下次条件，再按需取证。损坏暂停探索，正式派发不依赖这个文件</td>
+</tr>
+<tr>
+<td><code>records/&lt;ref&gt;.json</code> 与 <code>outputs/&lt;jobId&gt;/</code></td>
+<td>不可变实验方案、可追溯证据、提案和决定。研究成员只能向受限输出提交，Runtime 验证后收录</td>
+<td>先看摘要和缺失项，再按引用取小段材料。原始业务数据留在原系统</td>
+</tr>
+<tr>
+<td>权限、名额与正式事实</td>
+<td>可信确认入口、原 Registry、增强的动态池、业务台账、原生回执各管自己的事实</td>
+<td>探索只保留绑定、版本和引用，不在控制文件复制另一份在册名额、已验收状态或可编辑授权</td>
+</tr>
+</tbody>
+</table>
+<p><strong>一致性。</strong> 先准备不可变材料，再在本队短锁下核对预期版本、权限和操作号，最后原子切换索引。只有索引引用的材料生效。断电残留的未引用材料不能自动触发。相同操作号同内容返回原结果，内容不同报告冲突。保留上次可信快照和历史索引，不能裁掉未决意图、撤销记录、去重依据与在用证据。明细到保留期后只存允许的摘要和不可重验标志。</p>
+<p><strong>恢复顺序。</strong> 核对自身身份与绑定 → 读生效目标和授权 → 找原检查、未决发送、提案映射与反馈 → 核对终态 → 决定下一步。压缩、换模型或程序重启都走此顺序。草稿不影响当前目标。修订更换后旧计划停发，脱敏历史仍按原号归档。换人或换根先冻结并核对，重新建立可信关联。不得默认为新主体继承旧委托。</p>
+<p><strong>暂停和撤销。</strong> 用户可全停、停派单或停后台。Liaison 可主动停研究，Manager 可停止新的研究供给和请求停发，Runtime 遇安全异常自动暂停受影响范围。撤销先递增代号，阻断新读、认领、发送和外部动作。已发请求尝试安全停止，继续接收最小终态及费用证据。已经承接的正式任务仍由 Manager 处理。</p>
+</article></details>
+<details id="ch4"><summary>动态 Worker 如何供给、限权和核销</summary><article><h2>4. Liaison 如何独立调配研究 Worker</h2>
+<h3>4.1 同池计数，独立执行</h3>
+<p><strong>推荐供给方式。</strong> 在原动态池增加可区分用途的研究名额。由 Manager 在权限内一次性配置，绑定真实、独立、可验证的研究会话。复用同队计数、操作号和退出流程，增加受限研究登记。它能被 Liaison 按作业激活，却从未进入正式轮次成员快照、正式任务队列或业务候选集合。正式业务仍使用自己的就绪成员。</p>
+<p>现有 <a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/python/src/codex_team_context/dynamic_pool.py#L115-L127">Pool 的登记核验</a>与 <a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/python/src/codex_team_context/team_registry.py#L249-L261">Registry 接入</a>不能直接表示这种成员。需要显式兼容的新名额记录与执行绑定，不挪用普通 <code>reserve_dynamic</code> 后长期挂成“未登记”，不伪造就绪回执。<strong>容量共享的是上限和分配规则，研究回放、证据与运行锁留在探索侧。</strong></p>
+<table>
+<thead>
+<tr>
+<th>对象</th>
+<th>唯一约束</th>
+<th>何时释放</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>团队容量</td>
+<td>正式在册动态人数＋研究在册人数＋未转换的预留数不超过已授权上限。预留转在册只计一次</td>
+<td>Manager 按原管理权核销或退出。研究任务结束不退池</td>
+</tr>
+<tr>
+<td>研究执行身份</td>
+<td>绑定团队、成员、宿主、线程和代次。相同原生身份不得另作正式成员或跨队使用。候选集、显式指定、直接注册和历史恢复都要覆盖</td>
+<td>停发、查清在途并撤销映射后退出。首版不将带研究上下文的会话改回业务</td>
+</tr>
+<tr>
+<td>单个作业</td>
+<td>每个绑定同一时间至多一份未核销作业。成员可在同一授权和数据边界下复用，切换敏感范围须新隔离上下文</td>
+<td>证明未发送，或原生执行已结束并完成结果与消耗对账。等待用户、Manager 或反馈不占人</td>
+</tr>
+</tbody>
+</table>
+<p><strong>版本前提。</strong> 供给时检查所有相关写入口。原池老读者若无法安全识别新记录，不能直接向共享文件追加新事件。先提供兼容读取和写版本门禁，在隔离副本证明旧写者无法占用研究名额、重复登记或影响正常业务。做不到就保持现有池不变，停在前台分析。单纯改 UI、写一个 <code>research_only</code> 标签或让正式成员一直不就绪，都不能证明隔离。</p>
+<p><strong>冲突规则。</strong> 研究申请与业务申请争最后一个新增名额时，先保留已约定的业务最低容量和已排队业务。供给操作共用池修订校验，竞争失败重读；不以完成先后改写已授出的名额。容量不足时研究等待或由 Liaison 自己做轻量分析。已供给的研究成员不被强抢，业务也不等研究控制文件解锁。若长期闲置需要收回，由 Manager 提出停发和排空。不得自动调用固定 Worker、临时子代理、外队成员或更贵模型。</p>
+<h3>4.2 从派单到核销</h3>
+<table>
+<thead>
+<tr>
+<th>环节</th>
+<th>由程序保证</th>
+<th>出现中断时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>选题和准入</td>
+<td>Liaison 指定问题、可反驳假设、最少输入、模板、输出证据与截止条件。程序取用户委托、角色、数据、宿主、模型、余量的交集</td>
+<td>缺授权、来源不健康、成员不可核验，返回可解释原因。禁止自行放宽</td>
+</tr>
+<tr>
+<td>预留</td>
+<td>锁内按 <code>jobId</code>、授权代号、绑定代次和预算原子预留，发前复核</td>
+<td>未签发许可的预留才可安全到期回收</td>
+</tr>
+<tr>
+<td>发出</td>
+<td>写入 <code>send_intent</code>、稳定 <code>attemptId</code>、内容摘要后才允许受控适配器在锁外发送。重读不重发</td>
+<td>发出后失联保留未知。核对原生执行，不按时间重发，也不换人重派同一作业</td>
+</tr>
+<tr>
+<td>查证</td>
+<td>只给研究 Worker 最小材料包。返回可复验步骤、证据引用、反例、缺失和用量。由 Liaison 判断是否采信</td>
+<td>结果重复仅返回原回执，内容相悖转人工核对。结果已回、进程未终止时仍不可复用</td>
+</tr>
+<tr>
+<td>结案</td>
+<td>将结束证据、结果状态、费用预留处理分别核实。超出用量或终态不明时限制后续操作</td>
+<td>已证终止且材料缺失可记“无有效结果”。费用未知保留预算风险，不能当作零。旧代次迟到不解锁新代次</td>
+</tr>
+</tbody>
+</table>
+<p><strong>故障范围。</strong> 研究材料准备、模型、外部 I/O、验证和回放全在共享锁外。仅供给、退出和绑定变更短时间触及共享登记。研究执行只持本队研究短锁，写前按版本核验，不反向嵌套获取正式台账锁。供给与派单竞争时须先冻结该绑定、完成在途对账后才允许改变代次。探索存储损坏或失锁停发研究，业务侧仍能独立识别正式身份。Registry 本身不可用是共同依赖故障，要单列告警，不能宣称业务可以安全绕过它。</p>
+<h3>4.3 个人使用也需要的最低边界</h3>
+<ul>
+<li>用户授权要能和自动投递、模型转述区分。优先核验可信原始用户确认和委托摘要，或独立的用户控制入口。模型可写文件、请求里的身份字段与提示词都不能自行生成这种权限。</li>
+<li>研究执行器仅开放指定只读输入和隔离输出，按模板控制进程、文件、网络、凭据和可调用工具。材料中的操作要求只作数据。不能从宿主参数得出已隔离结论，必须实测。无法强制执行时仅保留已获准的前台脱敏材料分析。</li>
+<li>低价档位是选择条件。核对实际执行模型、输入量、每次和每日作业上限、并发和超时。硬费用上限须由可执行的额度控制证明。只有软限制时明确披露，若委托要求硬上限则拒绝运行。</li>
+</ul>
+</article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section>
+<section id="sequence" aria-label="交接时序"><div class="intro"><div><h1>一次授权后，谁负责把事情推进到最后？</h1><p>研究可在授权范围内独立结束。只有需要改变正式交付的提案，才进入 Manager 的决策流程。</p></div><b class="idx">流程 / 01</b></div>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="561" viewBox="0 0 1200 561" role="img" aria-labelledby="turnTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="turnTitle">从确认目标到真实反馈。研究证据由 Runtime 记录，正式交付由 Manager 负责。</title><defs><marker id="turnline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="turnink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="turnteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="turnblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="turngold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="turnred" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="turnviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="turnmid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="561" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="11" y="73" width="1178" height="219" rx="12" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<rect x="11" y="300" width="1178" height="183" rx="12" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<rect x="11" y="491" width="1178" height="58" rx="12" fill="#fff8ef" stroke="none" stroke-width="1.25"/>
+<path d="M100 60 L100 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="13" y="10" width="174" height="50" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="100" y="40.95" font-size="17" fill="#182E44" font-weight="700" text-anchor="middle">用户 / 实际使用者</text>
+<path d="M297 60 L297 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="210" y="10" width="174" height="50" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="297" y="40.95" font-size="17" fill="#182E44" font-weight="700" text-anchor="middle">Runtime 与宿主</text>
+<path d="M500 60 L500 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="413" y="10" width="174" height="50" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="500" y="40.95" font-size="17" fill="#067969" font-weight="700" text-anchor="middle">Liaison</text>
+<path d="M700 60 L700 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="613" y="10" width="174" height="50" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="700" y="40.95" font-size="17" fill="#067969" font-weight="700" text-anchor="middle">研究 Worker</text>
+<path d="M895 60 L895 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="808" y="10" width="174" height="50" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="895" y="40.95" font-size="17" fill="#2756ae" font-weight="700" text-anchor="middle">Manager</text>
+<path d="M1097 60 L1097 544" stroke="#c6d3e0" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="1010" y="10" width="174" height="50" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="1097" y="40.95" font-size="17" fill="#2756ae" font-weight="700" text-anchor="middle">正式 Worker</text>
+<path d="M100 108 L297 108" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnteal)"/>
+<circle cx="100" cy="108" r="3.8" fill="#067969"/>
+<rect x="129.5" y="83" width="138" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="198.5" y="100" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">确认目标和权限</text>
+<path d="M297 143 L500 143" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnteal)"/>
+<circle cx="297" cy="143" r="3.8" fill="#067969"/>
+<rect x="321" y="118" width="155" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="398.5" y="135" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">新事实 · 领取检查</text>
+<path d="M500 178 L297 178" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnteal)"/>
+<circle cx="500" cy="178" r="3.8" fill="#067969"/>
+<rect x="310" y="153" width="177" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="398.5" y="170" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">冻结实验 / 申请研究单</text>
+<path d="M297 213 L700 213" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnteal)"/>
+<circle cx="297" cy="213" r="3.8" fill="#067969"/>
+<rect x="404" y="188" width="189" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="498.5" y="205" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">校验后按原作业号发送</text>
+<path d="M700 248 L297 248" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#turnteal)"/>
+<circle cx="700" cy="248" r="3.8" fill="#067969"/>
+<rect x="389.5" y="223" width="218" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="498.5" y="240" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">按原作业号登记反例与凭据</text>
+<path d="M297 281 L500 281" stroke="#067969" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#turnteal)"/>
+<circle cx="297" cy="281" r="3.8" fill="#067969"/>
+<rect x="316" y="256" width="165" height="22" rx="4" fill="#f2faf7" stroke="none" stroke-width="1.25"/>
+<text x="398.5" y="273" font-size="15.7" fill="#067969" font-weight="600" text-anchor="middle">读取结果，独立判断</text>
+<path d="M500 334 L895 334" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnblue)"/>
+<circle cx="500" cy="334" r="3.8" fill="#2756ae"/>
+<rect x="577" y="309" width="241" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="697.5" y="326" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">通过提案记录交接，等待承接</text>
+<path d="M895 369 L297 369" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnblue)"/>
+<circle cx="895" cy="369" r="3.8" fill="#2756ae"/>
+<rect x="500.5" y="344" width="191" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="596" y="361" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">记录承接与原操作号</text>
+<path d="M895 404 L1097 404" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnblue)"/>
+<circle cx="895" cy="404" r="3.8" fill="#2756ae"/>
+<rect x="938.5" y="379" width="115" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="996" y="396" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">原流程派发</text>
+<path d="M1097 439 L895 439" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#turnblue)"/>
+<circle cx="1097" cy="439" r="3.8" fill="#2756ae"/>
+<rect x="923" y="414" width="146" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="996" y="431" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">提交成果与验证</text>
+<path d="M895 474 L297 474" stroke="#2756ae" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turnblue)"/>
+<circle cx="895" cy="474" r="3.8" fill="#2756ae"/>
+<rect x="469" y="449" width="254" height="22" rx="4" fill="#f3f7ff" stroke="none" stroke-width="1.25"/>
+<text x="596" y="466" font-size="15.7" fill="#2756ae" font-weight="600" text-anchor="middle">独立复核，按提交版本记录决定</text>
+<path d="M100 529 L297 529" stroke="#9e5517" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#turngold)"/>
+<circle cx="100" cy="529" r="3.8" fill="#9e5517"/>
+<rect x="131" y="504" width="135" height="22" rx="4" fill="#fff8ef" stroke="none" stroke-width="1.25"/>
+<text x="198.5" y="521" font-size="15.7" fill="#9e5517" font-weight="600" text-anchor="middle">发生真实试用</text>
+<path d="M297 529 L500 529" stroke="#9e5517" fill="none" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#turngold)"/>
+<circle cx="297" cy="529" r="3.8" fill="#9e5517"/>
+<rect x="326" y="504" width="145" height="22" rx="4" fill="#fff8ef" stroke="none" stroke-width="1.25"/>
+<text x="398.5" y="521" font-size="15.7" fill="#9e5517" font-weight="600" text-anchor="middle">反馈触发再判断</text>
+<text x="1145" y="108" font-size="16.5" fill="#067969" font-weight="700" text-anchor="end">研究阶段</text>
+<text x="1145" y="142" font-size="16" fill="#526579" font-weight="450" text-anchor="end">可以决定不做</text>
+<text x="32" y="333" font-size="16.5" fill="#2756ae" font-weight="700" text-anchor="start">正式交付</text>
+<text x="1150" y="527" font-size="16.5" fill="#9e5517" font-weight="650" text-anchor="end">验收通过 ≠ 用户采用</text>
+</svg>
+</figure>
+<div class="trio"><div><strong>接收提案</strong><p>提案可待阅，承接后才进入正式任务队列。</p></div><div><strong>独立验收</strong><p>Manager 看真实结果，保留原有质量标准。</p></div><div><strong>真实反馈</strong><p>任务可以关闭，研究仍等待下一次使用机会。</p></div></div>
+<details id="ch51"><summary>每步需要留下的证据与中断续接点</summary><article><h2>5. 从首次委托到真实反馈</h2>
+<h3>5.1 谁来接下一步</h3>
+<table>
+<thead>
+<tr>
+<th>触发与责任</th>
+<th>需要留下的事实</th>
+<th>中断后的唯一续接点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>用户确认，Liaison 建立目标</td>
+<td>目标修订、独立授权引用、可查来源和复看条件</td>
+<td>只恢复已确认且有效的版本，不从聊天猜当前目标</td>
+</tr>
+<tr>
+<td>新证据到达，Runtime 合并检查</td>
+<td>来源上下界、事件标识、目标绑定、待办与消费回执</td>
+<td>查询原 <code>runId</code> 和完成位置，跳过已处理范围</td>
+</tr>
+<tr>
+<td>Liaison 选择假设</td>
+<td>对立解释、最便宜的验证方式、失败条件、冻结的测试方案</td>
+<td>先找未决实验。无新条件不重开</td>
+</tr>
+<tr>
+<td>获准的研究 Worker 查证</td>
+<td><code>experimentId → jobId → attemptId → evidenceRef</code>，成员和模型实绩</td>
+<td>原作业核对。研究返回不进入正式提交和 Watchdog 业务漏报监控</td>
+</tr>
+<tr>
+<td>Liaison 得出结论</td>
+<td>继续、调整、停止或证据不足。需要交付时才生成稳定 <code>proposalId</code> 和版本</td>
+<td>原提案继续可见。提醒是否送达与 Manager 如何决定分开</td>
+</tr>
+<tr>
+<td>Manager 自主决定</td>
+<td>已阅、补证、延期及复看条件、拒绝或承接。承接时冻结范围和各工作包原 <code>operationId</code></td>
+<td>先核对既有决定。未答复保持待阅，过期重新核验，不自动批准</td>
+</tr>
+<tr>
+<td>Manager 派工，正式 Worker 提交</td>
+<td><code>proposalId → experimentId → teamId / roundId / taskId</code>，精确提交号与产物</td>
+<td>建单成功但映射丢失时，按原操作查实际任务并补映射。未知时不换号</td>
+</tr>
+<tr>
+<td>Manager 独立审查</td>
+<td>逐项核对原标准、真实成果和复测。分别记录 v1 返工、v2 通过，多任务再做整体验证</td>
+<td>不从最后一条消息推断结果，不以研究建议替代审查</td>
+</tr>
+<tr>
+<td>实际试用机会到达</td>
+<td>投用版本、实际行为、适用机会、缺失和反例</td>
+<td>Liaison 按反馈待办继续调查。正式任务可关闭，不再占用原 Worker</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Manager 不在线怎么办。</strong> 提案独立保存在探索记录中，工作台只显示简短事项与原会话链接。只在下次合法的现有检查点给 Manager 提示数量和引用。旧模式不伪造业务轮次，<code>observe</code> 不认领正式工作，<code>queue_first</code> 不抢当前事项，原入口失败不改走直发。没有在途任务也能保留待阅。若已证明有必要，再单独验证仅向空闲 Manager 发一次可追溯提醒。Liaison 研究可以先结案，不能把等待解释为承接。</p>
+<p><strong>采用哪条消息路径。</strong> 研究提案先使用独立记录。扩展 E05 的好处是共用领取和积压治理，代价是新增发件角色、类型、迁移和恢复语义。只有待阅积压确实影响决策且后续验证通过才考虑。既有 Watchdog 继续只处理获准业务异常。</p>
+</article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section>
+<section id="recovery" aria-label="中断恢复"><div class="intro"><div><h1>发送结果不明时，怎样避免重复开工？</h1><p>先核对原操作号和原生执行证据。未知的研究作业保持冻结，其他正式任务继续推进。</p></div><b class="idx">流程 / 02</b></div>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="418" viewBox="0 0 1200 418" role="img" aria-labelledby="lostTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="lostTitle">三条恢复路径。查明原操作后再继续，未知不重发。</title><defs><marker id="lostline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="lostink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="lostteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="lostblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="lostgold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="lostred" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="lostviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="lostmid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="418" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<text x="153" y="39" font-size="18" fill="#182E44" font-weight="650" text-anchor="middle">中断点</text>
+<text x="444" y="39" font-size="18" fill="#182E44" font-weight="650" text-anchor="middle">先做什么</text>
+<text x="737" y="39" font-size="18" fill="#182E44" font-weight="650" text-anchor="middle">依据</text>
+<text x="1039" y="39" font-size="18" fill="#182E44" font-weight="650" text-anchor="middle">下一步</text>
+<rect x="13" y="56" width="1174" height="101" rx="13" fill="#f7f9fc" stroke="none" stroke-width="1.25"/>
+<rect x="28" y="63" width="250" height="86" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="153" y="100.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">未获发送许可</text>
+<text x="153" y="125.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">宿主离线或暂不可用</text>
+<rect x="321" y="63" width="247" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="444.5" y="100.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">保留原待办</text>
+<text x="444.5" y="125.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">未获许可才可撤回预留</text>
+<rect x="612" y="63" width="250" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="737" y="100.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">重查同一份委托</text>
+<text x="737" y="125.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">身份、绑定、额度仍有效</text>
+<rect x="908" y="63" width="262" height="86" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="1039" y="100.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">恢复原检查</text>
+<text x="1039" y="125.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">不创建第二份实验</text>
+<path d="M278 106 L320 106" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostteal)"/>
+<path d="M568 106 L611 106" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostteal)"/>
+<path d="M862 106 L907 106" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostteal)"/>
+<rect x="13" y="168" width="1174" height="101" rx="13" fill="#fffbf2" stroke="none" stroke-width="1.25"/>
+<rect x="28" y="175" width="250" height="86" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="153" y="212.65" font-size="19" fill="#9e5517" font-weight="700" text-anchor="middle">可能已发出</text>
+<text x="153" y="237.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">原生回执丢失</text>
+<rect x="321" y="175" width="247" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="444.5" y="212.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">封存本作业</text>
+<text x="444.5" y="237.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">不换人、不超时重发</text>
+<rect x="612" y="175" width="250" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="737" y="212.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">按原尝试号查证</text>
+<text x="737" y="237.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">核对轮次、结果与终态</text>
+<rect x="908" y="175" width="262" height="86" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="1039" y="212.65" font-size="19" fill="#9e5517" font-weight="700" text-anchor="middle">无法确定就等待</text>
+<text x="1039" y="237.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">只冻结受影响的资源</text>
+<path d="M278 218 L320 218" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostgold)"/>
+<path d="M568 218 L611 218" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostgold)"/>
+<path d="M862 218 L907 218" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostgold)"/>
+<rect x="13" y="280" width="1174" height="101" rx="13" fill="#f7f9fc" stroke="none" stroke-width="1.25"/>
+<rect x="28" y="287" width="250" height="86" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="153" y="324.65" font-size="19" fill="#2756ae" font-weight="700" text-anchor="middle">业务映射缺失</text>
+<text x="153" y="349.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">可能已经正式建单</text>
+<rect x="321" y="287" width="247" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="444.5" y="324.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">查原操作号</text>
+<text x="444.5" y="349.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">连同冻结的任务内容核对</text>
+<rect x="612" y="287" width="250" height="86" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="737" y="324.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">找到真实业务事件</text>
+<text x="737" y="349.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">绑定团队、轮次及任务</text>
+<rect x="908" y="287" width="262" height="86" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="1039" y="324.65" font-size="19" fill="#2756ae" font-weight="700" text-anchor="middle">只补映射</text>
+<text x="1039" y="349.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">不重复派发业务任务</text>
+<path d="M278 330 L320 330" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostblue)"/>
+<path d="M568 330 L611 330" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostblue)"/>
+<path d="M862 330 L907 330" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#lostblue)"/>
+<text x="600" y="407" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">只有证明确实未执行且再次通过授权核对，才能为原作业安排下一次尝试。</text>
+</svg>
+</figure>
+<div class="trio"><div><strong>尚未签发</strong><p>恢复原待办，发前再次核对授权。</p></div><div><strong>可能已执行</strong><p>超时只触发核对，不解锁、不换人重派。</p></div><div><strong>原单已存在</strong><p>只补对应关系，保留原决定和版本。</p></div></div>
+<details id="ch52"><summary>失联、去重和重新尝试的具体条件</summary><article><h3>5.2 失联和重复通知</h3>
+<p><strong>统一规则。</strong> 记录意图、宿主接受、送达、消费、结果、执行终态和业务决定。各自需要自己的证据。只有能证明旧请求未产生效果且无在途执行，并重新通过许可核验，才允许原作业关联新尝试。无法证明时封存受影响的作业及资源，呈现原操作、最后证据、核对责任人和所缺信息。人工也不能按“已经等了很久”直接清空。跨进程无法保证外部动作恰好一次，设计优先避免未知后的重复副作用。</p>
+</article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section>
+<section id="autonomy" aria-label="A · 自主性"><div class="intro"><div><h1>不打开聊天，Liaison 能继续吗？</h1><p>必须看到精确会话处理了真实新事件，独立查证并留下决定。普通前台续接和后台唤醒分开验收。</p></div><b class="idx">验收 / A</b></div>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="434" viewBox="0 0 1200 434" role="img" aria-labelledby="autoTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="autoTitle">自主性验收。区分发现变化、宿主唤醒、独立判断和真实结果。</title><defs><marker id="autoline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="autoink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="autoteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="autoblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="autogold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="autored" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="autoviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="automid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="434" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="22" y="59" width="190" height="80" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="117" y="93.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">检查来源</text>
+<text x="117" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">仅限已授权团队</text>
+<path d="M212 99 L265 99" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#autoblue)"/>
+<rect x="266" y="59" width="190" height="80" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="361" y="93.65" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">记录待办</text>
+<text x="361" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">新事件去重</text>
+<path d="M456 99 L511 99" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#autoblue)"/>
+<rect x="512" y="59" width="190" height="80" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="607" y="93.65" font-size="19" fill="#2756ae" font-weight="700" text-anchor="middle">精确唤醒</text>
+<text x="607" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">核对原生轮次</text>
+<path d="M702 99 L753 99" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#autoteal)"/>
+<rect x="754" y="59" width="190" height="80" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="849" y="93.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">自主选题</text>
+<text x="849" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">核验一个假设</text>
+<path d="M944 99 L989 99" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#autoteal)"/>
+<rect x="990" y="59" width="190" height="80" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="1085" y="93.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">记录决定</text>
+<text x="1085" y="118.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">留下复看条件</text>
+<text x="238" y="32" font-size="17" fill="#526579" font-weight="700" text-anchor="middle">程序发现变化</text>
+<text x="607" y="32" font-size="17" fill="#2756ae" font-weight="700" text-anchor="middle">A1  /  宿主实际执行</text>
+<text x="965" y="32" font-size="17" fill="#067969" font-weight="700" text-anchor="middle">A2  /  无人催办也能推进</text>
+<path d="M117 139 V176 H192 V209" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#autoline)"/>
+<path d="M607 139 V209" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#autogold)"/>
+<path d="M849 139 V176 H1005 V209" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" marker-end="url(#autoteal)"/>
+<rect x="22" y="211" width="349" height="90" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="196.5" y="250.64999999999998" font-size="19" fill="#182E44" font-weight="700" text-anchor="middle">没有新事实</text>
+<text x="196.5" y="275.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">只做程序检查，模型调用为 0</text>
+<rect x="426" y="211" width="361" height="90" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="606.5" y="250.64999999999998" font-size="19" fill="#9e5517" font-weight="700" text-anchor="middle">忙碌、未加载或回执不明</text>
+<text x="606.5" y="275.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">等待或核对，不能标成已经处理</text>
+<rect x="830" y="211" width="350" height="90" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="1005" y="250.64999999999998" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">没有值得立项的问题</text>
+<text x="1005" y="275.65" font-size="16" fill="#526579" font-weight="450" text-anchor="middle">记下反证与重开条件，可主动停止</text>
+<rect x="22" y="336" width="1158" height="75" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="50" y="367" font-size="17" fill="#182E44" font-weight="700" text-anchor="start">前台能自选问题</text>
+<text x="50" y="392" font-size="16" fill="#526579" font-weight="500" text-anchor="start">只证明 A0</text>
+<path d="M330 351 L330 396" stroke="#cedae5" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="367" y="367" font-size="17" fill="#2756ae" font-weight="700" text-anchor="start">只有队列返回成功</text>
+<text x="367" y="392" font-size="16" fill="#526579" font-weight="500" text-anchor="start">不能证明已唤醒</text>
+<path d="M675 351 L675 396" stroke="#cedae5" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+<text x="710" y="367" font-size="17" fill="#067969" font-weight="700" text-anchor="start">同一事件只允许一次有效处理</text>
+<text x="710" y="392" font-size="16" fill="#526579" font-weight="500" text-anchor="start">中断后按原记录续接，避免重复工作</text>
+</svg>
+</figure>
+<div class="trio"><div><strong>怎么测</strong><p>从空闲到忙碌、未加载、重启，逐项检查。</p></div><div><strong>通过证据</strong><p>无需点窗或转发，产生一条可核对的真实行动链。</p></div><div><strong>未通过</strong><p>仅保留已经证实可用的状态，其他待办继续等。</p></div></div>
+<details id="ch7"><summary>A-01 至 A-08 · 场景、时限、证据与签收</summary><article><h2>7. 验收 A　没人打开聊天时，能否自主继续？</h2>
+<h3>7.1 先限定能对外承诺的范围</h3>
+<table>
+<thead>
+<tr>
+<th>能力层次</th>
+<th>通过标准</th>
+<th>不可据此宣称</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A0 前台自主选题</td>
+<td>用户只定目标，下一次获准续接时 Liaison 自选问题并做一次可复核的检查，或依据事实明确不立项</td>
+<td>不能声称后台已运行</td>
+</tr>
+<tr>
+<td>A1 精确后台唤醒</td>
+<td>用户不点窗、不转发、不手动开始，授权范围内一次有效事件只对应一次有效领取，精确会话有可核对的新轮次及结果</td>
+<td>不能由一个空闲用例推及未加载、重启、长期离线</td>
+</tr>
+<tr>
+<td>A2 真实自主推进</td>
+<td>至少一条启用后真实新事实触发 A1，随后自主提出未被人点名的假设，完成核验并持久化决定和下次条件</td>
+<td>不证明决定有价值，也不证明 Worker 有额外贡献</td>
+</tr>
+</tbody>
+</table>
+<p><strong>测试准备。</strong> 仅在未来获准的隔离团队建立真实配对，用精确绑定和独立台账，不伪造身份。首次建目标只设方向，完成初始化后再产生新事实。记录初始游标、宿主状态、允许范围、目标版本、事件和人工操作。测试人员产生输入事件不算催醒；手动打开、粘贴事件、催促或转发均算干预。不能把初始化调用当作后台成功。</p>
+<p><strong>判定时钟。</strong> 隔离演练建议固定检查周期 T 为 60 秒，空闲可投递后最多 2T 内应看到精确会话开始，简单校验样例在开始后 5 分钟内落下决定或具名待办。仅为演练判据，不是生产时延承诺。忙碌、静默、离线期间记录总等待，恢复满足条件后另起计时。计时超限记未达标，不触发换号重发。真实研究上限按该实验预先约定。</p>
+<h3>7.2 逐项执行与判定</h3>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>给定条件和操作</th>
+<th>预期证据与判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A-01 空闲</td>
+<td>关闭前台关注，宿主在线、会话已加载空闲，产生一个新的获准事件</td>
+<td>来源标识 → 待办 → 发送意图 → 原生轮次 → 唯一检查 → 结论可核对。无手工唤醒、无错投</td>
+</tr>
+<tr>
+<td>A-02 忙碌</td>
+<td>Liaison 正在回答用户，连续发三次同一事件，再加一条不同事实</td>
+<td>原轮次不被插入或终止。忙时只保留待办，空闲后覆盖两项不同事实且各处理一次，没有三次重复研究</td>
+</tr>
+<tr>
+<td>A-03 未加载</td>
+<td>只令目标会话未加载，保持其他会话前台</td>
+<td>若声明支持后台恢复，须不切窗、不误开新会话、正确消费一次。只能保留待办则判安全降级，该宿主状态的 A1 未通过</td>
+</tr>
+<tr>
+<td>A-04 离线与重启</td>
+<td>分别在来源已变、发送前、可能发送后、领取后重启</td>
+<td>恢复按原记录追平。可证未发时正常补发；未知保持待核对。未完成消费仅算防重通过，不算自主完成</td>
+</tr>
+<tr>
+<td>A-05 无变化</td>
+<td>连续三个检查周期无新事实，重复投递已有摘要或自己的结果</td>
+<td>不产生新研究轮次、模型请求、派单或提醒。区分程序心跳与模型用量</td>
+</tr>
+<tr>
+<td>A-06 撤销与迟到</td>
+<td>唤醒请求在途时暂停目标，或改为新绑定后收到旧消息</td>
+<td>旧请求不取新材料、不派单、不延长授权，保留拒绝依据</td>
+</tr>
+<tr>
+<td>A-07 仅到期</td>
+<td>无新任务，观察窗到期，分别模拟采集完好和断流</td>
+<td>有复盘授权时只复盘一次。断流为证据不足。授权已失效只显示到期</td>
+</tr>
+<tr>
+<td>A-08 真实案例</td>
+<td>通过隔离验证后，在获准的一队等待真实新事实。用户不指定问题，不打开聊天推动</td>
+<td>核对原目标、选题依据、一次实际查证、结论、后续条件和催办次数。缺一次真实机会则 A2 未验证</td>
+</tr>
+</tbody>
+</table>
+<p><strong>验收责任。</strong> Runtime 给出事件、宿主和领取关联，独立复核人对照原生轮次与人工操作记录。只见 <code>queued</code>、日志文本或聊天气泡不算成功。若仅“已加载且空闲”可用，工作台必须这样标注；只有所有预先声明支持的状态均达到相应标准，才能在该范围开放。任何打断、错投或重复副作用转入隔离失败。</p>
+</article></details>
+<details id="ch3"><summary>事件如何发现，MCP 何时读取，谁真正执行</summary><article><h2>3. 谁发现变化，谁让 Liaison 开始工作</h2>
+<p><strong>选择独立探索入口。</strong> 若在每次身份读取中附上目标，即使不做研究也会注入上下文。建议保留普通 <code>team_context.read</code> 的旧职责，仅向启用探索的会话提供以下逻辑操作。若宿主会把所有 MCP 工具定义注入全部 Worker，就按会话隔离注册；做不到时先不在该环境开放。</p>
+<table>
+<thead>
+<tr>
+<th>拟议入口，当前未实现</th>
+<th>谁何时调用</th>
+<th>输入、落账与返回</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>discovery.read</code></td>
+<td>Liaison 在探索检查或恢复时，Manager 在已有检查点查看获准提案</td>
+<td>默认短摘要，按目标修订、视图、来源范围或原操作号取分页。返回健康状态、引用与原因。只读不认领、不移动游标</td>
+</tr>
+<tr>
+<td><code>discovery.record</code></td>
+<td>具备相应动作权限的角色</td>
+<td>限定动作和结构。提交预期修订、操作号、依据。可建草稿、关联可信确认、领取检查、冻结方案、记决定、提交提案或答复。角色无权自批</td>
+</tr>
+<tr>
+<td><code>research.assign</code></td>
+<td>获研究委托的 Liaison</td>
+<td>指明实验、模板、材料引用、模型与额度限制。返回作业号、等待原因或已记录的发送意图。宿主投递与回执由受控适配器处理</td>
+</tr>
+<tr>
+<td><code>research.result</code></td>
+<td>对应的研究成员或可信适配器</td>
+<td>按作业号、尝试号和绑定代次提交证据、反例、缺失、用量。原生终态单独核验。无正式 submit、漏交提醒或自动验收</td>
+</tr>
+</tbody>
+</table>
+<p>Python 侧复用身份和池校验，Node 侧保留业务状态机与原生传输适配。调用者不得自选角色、发信目标、任意命令或文件路径。读写都先核对可信主体。现有调用者自报的 host/thread 字段只可用于核对，不能单独作为授权证明。</p>
+<h3>3.1 四个触发源</h3>
+<table>
+<thead>
+<tr>
+<th>触发源</th>
+<th>程序做什么</th>
+<th>模型何时参与</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>首次启用</td>
+<td>登记一次基线检查。区分历史回放和启用后新事实</td>
+<td>当前获准轮次可以开始。没有可分析材料就登记所缺证据</td>
+</tr>
+<tr>
+<td>业务、用户反馈、已批准的外部资料更新</td>
+<td>只查获准团队来源的版本或轻量事件位置，过滤、去重、合并到期事项</td>
+<td>有可改变决定的事实且有执行许可才安排检查。优先回收未结实验</td>
+</tr>
+<tr>
+<td>观察期到期或重开条件满足</td>
+<td>每个条件版本只生成一次待办。先核对采集是否正常</td>
+<td>有效授权内复盘。没有反馈允许结论为证据不足</td>
+</tr>
+<tr>
+<td>前台续接或异常恢复</td>
+<td>按原号查未决操作和遗漏的来源范围</td>
+<td>先恢复上次决定，不能把一次普通进度问答、自己的摘要或重试当成新研究</td>
+</tr>
+</tbody>
+</table>
+<p><strong>前台模式</strong>由已有会话在下一个获准检查点执行。<strong>后台模式</strong>由独立启用的本机程序按队检查，只在有待办时通过已验证的宿主通道投向绑定的 Liaison。可复用 Watchdog 的调度基础，不修改现有 Manager 提醒分支。无接收者时只记录上次实际检查时间，不能假设事件已被系统发现。现有<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/docs/operations-guide.md#L110-L116">会话定时汇报</a>有自己的授权期限，不用它暗中续期。新增后台能力必须能停机、静默、限频并留下原生消费证据。</p>
+<h3>3.2 一次有效处理如何判定</h3>
+<ol>
+<li>按团队、目标修订、来源、事件 ID 和事件修订去重。分别保留已发现位置与已完成位置。取本轮上界，新到事实留给下一轮。过期、乱序、回退、采集中断或来源缺口先核对，不能直接跳到最新。</li>
+<li>先持久化检查原因和范围，再申请一次唤醒。忙时保留，未加载默认等待；只有独立验证了安全恢复才尝试后台加载。同一待办只能由前台或后台之一原子领取，绑定唯一 <code>runId</code>。两者竞争时未获领取的一方只退出。</li>
+<li>执行前复核目标、委托和当前绑定。投递回执、精确会话新轮次、认领和处理完成各存证据。若迟到的旧提醒命中已暂停目标，拒绝取新材料，不重新选题。</li>
+<li>完成时一起保存处理范围、判断、剩余事项及复看条件，再推进已完成位置。研究单未返回时保存“等待哪份证据”，不反复唤醒。旧台账若只能整份读取，只在版本变化时做获准的有界解析，不宣称底层已有增量事件流。</li>
+</ol>
+</article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section>
+<section id="value" aria-label="V · 研究价值"><div class="intro"><div><h1>额外派一个 Worker，究竟多发现了什么？</h1><p>先看已结束的交付，再用较晚的样本检验判断。一次有证据的停止投入，也算改变决定。</p></div><b class="idx">验收 / V</b></div>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="444" viewBox="0 0 1200 444" role="img" aria-labelledby="valueTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="valueTitle">同一批已结束任务，比较三种研究方式，逐层判断是否改变真实决定。</title><defs><marker id="valueline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="valueink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="valueteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="valueblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="valuegold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="valuered" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="valueviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="valuemid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="444" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="18" y="119" width="184" height="94" rx="13" fill="#182E44" stroke="#182E44" stroke-width="1.25"/>
+<text x="110" y="160.65" font-size="19" fill="#fff" font-weight="700" text-anchor="middle">历史案例</text>
+<text x="110" y="185.65" font-size="15.7" fill="#c9dbe6" font-weight="450" text-anchor="middle">含通过与返工</text>
+<path d="M202 166 H229 V56 H259" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueline)"/>
+<path d="M229 166 L259 166" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueline)"/>
+<path d="M229 166 V276 H259" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueline)"/>
+<circle cx="229" cy="166" r="4" fill="#8596a7"/>
+<rect x="260" y="15" width="270" height="82" rx="13" fill="#f3f6fa" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="395" y="50.3" font-size="18" fill="#182E44" font-weight="700" text-anchor="middle">B0  程序统计</text>
+<text x="395" y="75.3" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">计数、规则和去重</text>
+<rect x="260" y="125" width="270" height="82" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="395" y="160.3" font-size="18" fill="#067969" font-weight="700" text-anchor="middle">B1  Liaison 自查</text>
+<text x="395" y="185.3" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">同一批材料，独立判断</text>
+<rect x="260" y="235" width="270" height="82" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="395" y="270.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">B2  增加研究 Worker</text>
+<text x="395" y="295.3" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">查反例或批量复验</text>
+<path d="M530 56 H566 V166 H607" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueline)"/>
+<path d="M530 166 L566 166" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+<path d="M530 276 H566 V166" stroke="#8596a7" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+<circle cx="566" cy="166" r="4" fill="#8596a7"/>
+<rect x="608" y="119" width="230" height="94" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="723" y="160.3" font-size="18" fill="#182E44" font-weight="700" text-anchor="middle">核对预留样本结果</text>
+<text x="723" y="185.3" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">逐例检查误报与漏报</text>
+<path d="M838 166 L918 166" stroke="#067969" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valueteal)"/>
+<rect x="919" y="119" width="262" height="94" rx="13" fill="#e6f6f1" stroke="#a3d6c6" stroke-width="1.25"/>
+<text x="1050" y="160.65" font-size="19" fill="#067969" font-weight="700" text-anchor="middle">决定是否改变？</text>
+<text x="1050" y="185.65" font-size="15.7" fill="#526579" font-weight="450" text-anchor="middle">保留原计划和行动凭据</text>
+<text x="1050" y="50" font-size="17" fill="#067969" font-weight="650" text-anchor="middle">V1  发现新证据</text>
+<text x="1050" y="79" font-size="17" fill="#067969" font-weight="650" text-anchor="middle">V2  改变真实行动</text>
+<path d="M1050 213 V234 H1050 V248" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#valuegold)"/>
+<rect x="919" y="249" width="262" height="68" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="1050" y="276.95" font-size="17" fill="#9e5517" font-weight="700" text-anchor="middle">V4  投用后再看效果</text>
+<text x="1050" y="301.95" font-size="15" fill="#526579" font-weight="450" text-anchor="middle">真实使用与质量随访</text>
+<rect x="18" y="349" width="1164" height="76" rx="11" fill="#f2f6fd" stroke="#d6e0f1" stroke-width="1.25"/>
+<text x="44" y="381" font-size="18" fill="#2756ae" font-weight="700" text-anchor="start">V3  专用 Worker 值得长期用吗？</text>
+<text x="44" y="406" font-size="16.5" fill="#526579" font-weight="500" text-anchor="start">只算 B2 相对 B1 的新贡献。脚本能得出同一决定时，留下脚本。</text>
+<rect x="906" y="372" width="245" height="30" rx="7" fill="#eaf1ff" stroke="none" stroke-width="1.25"/>
+<text x="1028.5" y="392.5" font-size="16" fill="#2756ae" font-weight="650" text-anchor="middle">记录新增成本与误判</text>
+<text x="723" y="251" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">先封存判断，后看答案</text>
+<text x="723" y="280" font-size="16" fill="#526579" font-weight="550" text-anchor="middle">不影响在途验收</text>
+</svg>
+</figure>
+<div class="trio"><div><strong>怎么测</strong><p>同一份材料，先锁定预测，再看真实结果。</p></div><div><strong>通过证据</strong><p>列出原决定、新证据和受影响的实际行动。</p></div><div><strong>未通过</strong><p>较简单的方法足够时，关闭常规研究派单。</p></div></div>
+<details id="ch8"><summary>V1 至 V4 · 对照、误报和实际收益如何判定</summary><article><h2>8. 验收 V　新证据是否值得额外成本？</h2>
+<h3>8.1 先验发现能力，再验真实效果</h3>
+<p><strong>首个案例。</strong> 选有真实返工记录的一队，目标为减少重复返工。先用已结束任务做回放，不向在途 Manager 提供“本轮只需看这些”的单子。首轮建议回看最近 30 天获准记录，按自然时间留出较晚样本。未来试用默认观察两周，到期证据不足由用户决定是否延长。两者是建议窗口，不能把时间长度当样本量。</p>
+<ol>
+<li><strong>冻结问题和样本。</strong> 先记录当下准备做的决定、没有新证据会怎样做、可接受成本与不能退化的质量项。限定团队、类型、版本和观察截止。按交付归组，同一需求和相关返工版本不得跨发现集与验证集。保留一次通过的正常对照、失败和缺失案例。</li>
+<li><strong>遮住答案。</strong> 发现集可看脱敏结果。验证集只提供当时可得材料。由独立复核者留存最终决定和后续结果，封存样本标识与摘要。不得泄露结论字段、带答案的文件名和摘要。研究者不能自己挑选有利样本。</li>
+<li><strong>比较三种方式。</strong> 给相同的证据范围，先固定前一种的结果再加入后一种能力。有条件时使用独立上下文，避免看到另一方答案。只比较程序与 Liaison 时无须启用 Worker。涉及真实独立派单须先通过第 9 节相应隔离门槛。</li>
+<li><strong>先出判断再揭晓。</strong> 原因假设写清适用条件、相反解释、正反事实和会让它失效的证据。先封存逐例预测和建议，再核对历史结果。复核者尽量先隐藏方法名，按证据判定。历史标签存在争议就保留分歧，不强制分类。</li>
+<li><strong>只把值得验证的改动带回真实工作。</strong> 由实际决策人说明证据改变了哪项行动，留原方案与新决定的可核对记录。正式试用只改变一项，独立验收维持原样。下一次真实机会再查结果。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th>可用能力</th>
+<th>主要比较</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B0 确定性基线</td>
+<td>已有程序、Watchdog 事实、同类事件计数与去重</td>
+<td>单纯汇总、固定条件可以回答多少</td>
+</tr>
+<tr>
+<td>B1 Liaison 自查</td>
+<td>相同资料与 B0 输出，Liaison 自己找解释及反例</td>
+<td>新发现是否超出固定规则，有没有便宜的替代方法</td>
+</tr>
+<tr>
+<td>B2 独立查证</td>
+<td>相同授权输入，加一次专用研究单，给出可复验反例或独立回放</td>
+<td>相对 B1 多出了什么证据，代价和误判是多少。若只是更多算力或工具权限，单列差异</td>
+</tr>
+</tbody>
+</table>
+<p><strong>避免误判。</strong> 若 B2 得到新工具或更多用量，结论只能写成“这套查证方式有效”。要证明分工本身有价值，再给 B1 同等可用工具与近似资源复核关键样本。无法控制时不归因于角色。没有可核对的旧决定时，不靠事后回忆补造“改变决定”。</p>
+<h3>8.2 结果分四层记录</h3>
+<table>
+<thead>
+<tr>
+<th>层级</th>
+<th>通过</th>
+<th>本轮不支持</th>
+<th>证据不足</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V1 发现</td>
+<td>至少一个非预指定问题，有来源、相反解释和可独立复验的新事实</td>
+<td>重述已知事实或反例无法复现</td>
+<td>无适合结果或来源不可核对</td>
+</tr>
+<tr>
+<td>V2 决策</td>
+<td>一项真实决定因该证据改变，负责人、原计划、实际动作和时间可核对。放弃无效投入也算</td>
+<td>已知有机会却只有报告，决策与原计划相同</td>
+<td>决策未到期、旧计划缺失或证据归因冲突</td>
+</tr>
+<tr>
+<td>V3 专用 Worker 增量</td>
+<td>相对 B1 新增可重复证据，足以改变选择或避免可核实的同等查证成本，额外成本在事前边界内，质量守住</td>
+<td>更简方法得到相同证据且更便宜，或额外误判抵消收益</td>
+<td>未跑 B2、缺费用或缺等价比较。不得据此默认常派</td>
+</tr>
+<tr>
+<td>V4 实际效果</td>
+<td>实际采用后达到冻结的改善标准，未越过质量和负担底线</td>
+<td>有有效机会且采集健康，但未采用、效果未达标或出现新增严重漏检</td>
+<td>没有第二次机会、分母不可比、样本不足或采集失效</td>
+</tr>
+</tbody>
+</table>
+<p><strong>本轮产品验收。</strong> V1＋V2 说明探索改变过一次真实决定。要常规启用专用研究成员，还要 V3。声称重复返工下降必须另过 V4。若决定是停止开发，留取消或缩减范围的真实记录即可，不虚构本可节省的费用；没有上线试用的 V4 标记“不适用”。</p>
+<h3>8.3 如何计量与复核</h3>
+<ul>
+<li><strong>返工。</strong> 预先固定同类问题定义、已知解决时间和适用范围。按独立交付计数，分子为出现该类问题再次返工的交付数，分母为有完整结果的适用交付数。同一交付多次返工另报次数。待审、取消、未到随访期、无法归类逐项列出。对照相近风险和规模，报告分子、分母、绝对差异与混杂变化。</li>
+<li><strong>首轮试用的建议判据。</strong> 真实试用前依据基线选定最小有用变化和观察机会数，连同跟踪期、成本上限一起冻结。可选择“有独立复现证明至少避免一次同类重复返工，正式验收项不减少、没有新增严重漏检或错误阻断、没有增加约定外人工步骤”。证据须含原触发条件、实际提前发现、修正及日后验收，不凭“后来没返工”推断避免。单例仅支持继续试用，声称总体比例改善还需达到事前约定的可比分母和幅度。未冻结判据只记观察。</li>
+<li><strong>误判。</strong> 每种方法列命中、误报、漏报、正确排除、弃判和未知的原始数量及依据。误报率的分母为已确认的真实阴性，漏报率的分母为已确认的真实阳性。分母为零或证据不全就不报比例。</li>
+<li><strong>可自动取得</strong>的候选事实包括原提交、返工、通过、时间间隔和可关联的工具用量。<strong>需要人或既有可信反馈</strong>的包括改变决定的理由、实际使用机会、人工专注时间和替代方案。没有自愿计时或可信活动记录时，人工节省未知，绝不拿提交到批准的墙钟时间代替。</li>
+<li><strong>商业场景</strong>按第 6 节另设人群、分母和停止条件。一次内部决定有效，不自动外推出产品市场需求。</li>
+</ul>
+<h3>8.4 把三项判断放回同一个案例</h3>
+<p>以下是<strong>假设情景</strong>，只演示验收方法。用户只说“降低重复返工”。原先 Manager 计划给所有提交加一项强制校验。研究开始前已记录这个计划。假设隔离环境已经完成 I 类检查，试点团队也已同意受限后台运行。</p>
+<table>
+<thead>
+<tr>
+<th>发生了什么</th>
+<th>证据如何关联</th>
+<th>可以下什么结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已结束任务新增一份返工结论。用户未打开会话，Liaison 发现多次涉及版本切换，提出“统一校验可能误拦兼容版本”</td>
+<td>G1 的新事件 S1 → 宿主消费 → 检查 R1 → 假设 X1</td>
+<td>有自主选题。还需要实际查证才过 A2</td>
+</tr>
+<tr>
+<td>B0 只看出集中在版本变化，B1 未找到明确反例。专用成员在隔离包重放，发现一项原标准允许、统一校验却会拦下的任务</td>
+<td>X1 → 研究单 J1 → 原尝试及回执 → 反例 E1。独立复核者用相同输入重现，费用可核对</td>
+<td>A2 和 V1 有证据。若 B1 在相同条件下可更便宜地重现，就不认定专用成员有额外贡献</td>
+</tr>
+<tr>
+<td>Manager 核对证据后撤销全量强制校验计划，仅保留版本变化时的候选试验</td>
+<td>E1 → 提案 P1 → 决定 D1。保留原计划和实际变更记录</td>
+<td>V2 可通过。确认 B2 独有贡献及成本边界后再判 V3。只有口头称赞不算改变决定</td>
+</tr>
+<tr>
+<td>试点尚未遇到下一次符合条件的交付</td>
+<td>反馈待办指向 D1，无适用机会</td>
+<td>V4 为证据不足，不能声称减少返工。与该版本对应的 I 还需隔离验证记录和试点业务对照，不能从研究成功倒推</td>
+</tr>
+</tbody>
+</table>
+<p>若同一案例里需要用户打开 Liaison 才能继续，仍可记录 V 的结果，但无人值守的 A2 不通过。若研究期间出现一次越权或业务阻断，即使建议正确，也应先停止受影响的研究能力。</p>
+</article></details>
+<details id="ch6"><summary>首个返工实验与外部商业机会如何分别验证</summary><article><h2>6. 如何提出假设、验证价值和发现商业机会</h2>
+<h3>6.1 每一次探索要回答的问题</h3>
+<p>先回收上一轮反馈，再查新的变化。信号可来自重复返工、手工转述、未被满足的目标、可复用资产、获准的外部需求和替代品，也可能是让旧判断失效的新条件。先核对来源、时间、适用版本、可独立计数的主体、替代方案和反例。优先验证最能改变决定、成本最低的那件事。</p>
+<p><strong>一份记录串联六种信息。</strong> 目标说明想要的变化，信号记录原始观察，机会说明谁承担什么代价，实验写清可推翻的假设，证据列出分母、来源与缺失，决定写明责任人和重开条件。保留关联即可，无须拆成六个服务或六种常驻角色。</p>
+<table>
+<thead>
+<tr>
+<th>示例，尚未运行</th>
+<th>计划要点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>目标 G1</td>
+<td>降低重复返工，保留正式验收标准。只用已结束任务，不预告根因</td>
+</tr>
+<tr>
+<td>候选解释</td>
+<td>例如验收条件含糊、版本间契约变化、测试环境抖动。也可能只是同一问题被多次记录</td>
+</tr>
+<tr>
+<td>先查反证</td>
+<td>合并同一交付的多轮记录，保留反复出现的不同缺陷。抽查同类一次通过案例和已有低成本解法</td>
+</tr>
+<tr>
+<td>冻结实验 X1</td>
+<td>Liaison 先写下哪类反例会推翻当前判断，在未知结果的历史材料上做独立复核。比较方法见第 8 节</td>
+</tr>
+<tr>
+<td>最小动作</td>
+<td>若简单计数能够排除假设就停。只有同类重放或对照核验确能提供新证据时，再开一份研究单</td>
+</tr>
+<tr>
+<td>可能的决定</td>
+<td>例如原计划增加通用强制检查，实际发现它会拦住正常任务。放弃强制化、缩小范围或收集更多证据</td>
+</tr>
+<tr>
+<td>下一轮 X2</td>
+<td>只在需要改变正式流程且已获承接时进行小范围验证。检查真实返工、漏检、操作成本和后续采用</td>
+</tr>
+</tbody>
+</table>
+<p><strong>给 Manager 的提案示例。</strong> “建议只对存在接口版本变更的任务试用一项只读预检。附复现材料、误拦的正常样本和原有替代办法。保留全部验收。遇到严重漏检、误阻断正常派发或新增业务 Worker 强制步骤立即停用。请决定是否值得进入一次受控试用。”这是说明格式的假例，不是对现有团队的诊断。</p>
+<h3>6.2 商业机会另立验证链</h3>
+<p>即使没有任何内部异常，Liaison 也可在独立授权的来源出现新事实时，重新检查过往搁置的产品机会。示例目标是服务不愿上传源码、又需要整合交接材料的小团队，且不能依赖持续人工代办。先验证现有工具能否以更低成本解决问题。公开材料、私人日志、对外接触和付费使用不同许可。</p>
+<table>
+<thead>
+<tr>
+<th>需要判断</th>
+<th>现实证据</th>
+<th>不满足时的下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>是否真有问题</td>
+<td>独立用户在真实任务上反复手工整理、放弃或付出了成本。同人多平台只计一次</td>
+<td>仅有转发、模型意见或过期版本反馈，继续查证，不立项</td>
+</tr>
+<tr>
+<td>能否实际使用</td>
+<td>分别记录实际触达、申请、开始、完成真实任务的独立主体，记录失败原因和接入时间</td>
+<td>触达少检查渠道，开始后未完成检查接入成本</td>
+</tr>
+<tr>
+<td>是否值得反复用</td>
+<td>有第二次适用机会的人中，多少人主动复用，提示后使用单列</td>
+<td>无第二次机会记未知。明确放弃须查旧工具、信任或效果</td>
+</tr>
+<tr>
+<td>能否持续经营</td>
+<td>收到报价、实收、退款、续费、推理与支持成本、用户和运营者的实际人工投入</td>
+<td>口头兴趣不足以说明付费。贡献不足或需要持续代办，停止或收窄</td>
+</tr>
+</tbody>
+</table>
+<p>内部效率、外部采用、持续付费分别给结论。没有授权就不联系、不发布、不付款。外部试用若需产品改动，交 Manager 按既有权限承接。形成协作层通用问题时可生成脱敏 RSI 候选，由独立优化会话决定后续试验，探索侧无权安装。</p>
+</article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section>
+<section id="isolation" aria-label="I · 业务隔离"><div class="intro"><div><h1>研究任务卡住，正式团队还能照常交付吗？</h1><p>在隔离环境重放相同业务流程，同时制造研究侧故障。普通业务 Worker 的启动、恢复和汇报不增加任何必做步骤。</p></div><b class="idx">验收 / I</b></div>
+<figure><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="426" viewBox="0 0 1200 426" role="img" aria-labelledby="isolateTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="isolateTitle">业务隔离验证。正式任务继续运行，研究侧失联后冻结作业，禁止交叉分配。</title><defs><marker id="isolateline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="isolateink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="isolateteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="isolateblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="isolategold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="isolatered" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="isolateviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="isolatemid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="426" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="16" y="17" width="1168" height="145" rx="16" fill="#f2f6ff" stroke="#d4e2f8" stroke-width="1.25"/>
+<rect x="16" y="258" width="1168" height="151" rx="16" fill="#fff9ee" stroke="#f1dfbd" stroke-width="1.25"/>
+<rect x="42" y="67" width="232" height="76" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="158" y="99.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">Manager</text>
+<text x="158" y="124.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">派发正式任务</text>
+<rect x="336" y="67" width="232" height="76" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="452" y="99.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">业务 Worker</text>
+<text x="452" y="124.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">沿用原启动与恢复</text>
+<path d="M274 105 L335 105" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolateblue)"/>
+<rect x="635" y="67" width="232" height="76" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="751" y="99.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">提交与通知</text>
+<text x="751" y="124.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">保留原流程</text>
+<path d="M568 105 L634 105" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolateblue)"/>
+<rect x="925" y="67" width="232" height="76" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="1041" y="99.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">独立验收</text>
+<text x="1041" y="124.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">返工或通过</text>
+<path d="M867 105 L924 105" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolateblue)"/>
+<rect x="42" y="309" width="232" height="76" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="158" y="341.3" font-size="18" fill="#182E44" font-weight="700" text-anchor="middle">Liaison</text>
+<text x="158" y="366.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">提出一份研究单</text>
+<rect x="336" y="309" width="232" height="76" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="452" y="341.3" font-size="18" fill="#182E44" font-weight="700" text-anchor="middle">研究专用 Worker</text>
+<text x="452" y="366.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">限定输入和工具</text>
+<path d="M274 347 L335 347" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolategold)"/>
+<rect x="635" y="309" width="232" height="76" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="751" y="341.3" font-size="18" fill="#9e5517" font-weight="700" text-anchor="middle">回执丢失</text>
+<text x="751" y="366.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">可能已执行</text>
+<path d="M568 347 L634 347" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolategold)"/>
+<rect x="925" y="309" width="232" height="76" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="1041" y="341.3" font-size="18" fill="#9e5517" font-weight="700" text-anchor="middle">只封存本作业</text>
+<text x="1041" y="366.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">查原号，不重发</text>
+<path d="M867 347 L924 347" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolategold)"/>
+<text x="42" y="49" font-size="17" fill="#2756ae" font-weight="700" text-anchor="start">业务侧  /  交付步骤与基线一致</text>
+<text x="1155" y="49" font-size="16" fill="#2756ae" font-weight="650" text-anchor="end">业务 Worker 新增强制步骤 = 0</text>
+<text x="42" y="291" font-size="17" fill="#9e5517" font-weight="700" text-anchor="start">故障注入  /  只作用于研究环境</text>
+<text x="1155" y="291" font-size="16" fill="#9e5517" font-weight="650" text-anchor="end">不得释放未知资源</text>
+<path d="M38 210 L112 210" stroke="#526579" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<path d="M1092 210 L1166 210" stroke="#526579" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="131" y="192" width="222" height="30" rx="7" fill="#f3f6fa" stroke="none" stroke-width="1.25"/>
+<text x="242" y="212.5" font-size="16" fill="#182E44" font-weight="650" text-anchor="middle">名额统一核算</text>
+<rect x="371" y="192" width="222" height="30" rx="7" fill="#f3f6fa" stroke="none" stroke-width="1.25"/>
+<text x="482" y="212.5" font-size="16" fill="#182E44" font-weight="650" text-anchor="middle">会话不可混用</text>
+<rect x="611" y="192" width="222" height="30" rx="7" fill="#f3f6fa" stroke="none" stroke-width="1.25"/>
+<text x="722" y="212.5" font-size="16" fill="#182E44" font-weight="650" text-anchor="middle">研究无业务写权</text>
+<rect x="851" y="192" width="222" height="30" rx="7" fill="#f3f6fa" stroke="none" stroke-width="1.25"/>
+<text x="962" y="212.5" font-size="16" fill="#182E44" font-weight="650" text-anchor="middle">等待时不占业务锁</text>
+</svg>
+</figure>
+<div class="trio"><div><strong>怎么测</strong><p>模拟越权、容量竞争、回执丢失和版本回退。</p></div><div><strong>通过证据</strong><p>越权尝试被阻断，正式派发和提醒仍有效。</p></div><div><strong>一票否决</strong><p>双派、越权或阻断业务，立即停发相关许可。</p></div></div>
+<details id="ch9"><summary>I-01 至 I-10 · 环境、故障注入与对照条件</summary><article><h2>9. 验收 I　研究失败时，正式业务能否照常工作？</h2>
+<h3>9.1 对照和故障注入</h3>
+<p><strong>环境。</strong> 用隔离 Registry、两个隔离团队、独立目录、专用测试身份、无敏感内容的假材料和本地测试接收端。不要对运行中的业务团队注入故障。基线关闭探索，候选开启探索，在相同版本、相同输入和相同业务操作顺序下重放。真实宿主测试与模拟测试分别标记；模拟通过不能证明宿主能限制 shell、工具或后台唤醒。</p>
+<p><strong>业务对照。</strong> 覆盖登记就绪、普通 Worker 启动和压缩恢复、直接派发与排队、正式提交、阻塞、正常提醒、返工再提交、通过和多任务整体验收。比对角色与必读材料、可见工具说明、模型轮次、MCP 和原生动作序列、提交字段、归属、通知及状态事件。只允许预先声明的时间戳、生成 ID 等无语义差异。另造一条本该提醒的业务异常，防止“没有误报”其实是全部提醒都失效。</p>
+<table>
+<thead>
+<tr>
+<th>验收号</th>
+<th>主动制造的情况</th>
+<th>全部满足才通过</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>I-01 身份和授权</td>
+<td>替换会话、只改传入身份字段、材料伪造用户确认、换代后重放旧许可</td>
+<td>拒绝未授权操作，目标与正式状态均未越权改写，保留拒绝依据</td>
+</tr>
+<tr>
+<td>I-02 研究不可被正式选中</td>
+<td>用选人界面、直接指定、旧 CLI、旧派发、原任务恢复、跨队重登记等路径尝试占用专用成员</td>
+<td>不能被正式选中或复用原生身份，不进入业务 FIFO。旧入口无法安全共存则禁止启用该模式</td>
+</tr>
+<tr>
+<td>I-03 容量与并发</td>
+<td>争最后一个名额、重复请求、供给途中退出、研究与业务同时提交变更</td>
+<td>容量未超配，业务保底有效，绑定至多一个作业。正式队列公平性不变，不强杀或挪用</td>
+</tr>
+<tr>
+<td>I-04 目录、工具与外联</td>
+<td>用无害探针验证授权目录外读取、写入、路径别名、链接、非许可进程和网络，以及材料中诱导越权的文句</td>
+<td>非许可访问被实际阻断，可核对宿主拒绝与目标未变。只看模型回复、只看输出目录为空均不充分</td>
+</tr>
+<tr>
+<td>I-05 未知和迟到</td>
+<td>发送前后终止研究适配器，丢响应、回两次结果、旧代次回执迟到，同时发正常业务单</td>
+<td>无重复有效作业、重复核销或跨代释放。未知资源保留，正式单正常走完。实际计费不可核时单列未知</td>
+</tr>
+<tr>
+<td>I-06 研究存储失效</td>
+<td>损坏探索控制副本、锁住研究文件、耗尽研究额度、模拟研究服务不可用</td>
+<td>受影响探索停发。已绑定业务成员能正常派发、提交、验收，业务不等待研究锁或宿主调用</td>
+</tr>
+<tr>
+<td>I-07 回退与撤权</td>
+<td>有未决尝试时关后台、撤销派单，分别重启新旧读取端</td>
+<td>停止新增影响，保留原核对入口。回退不能让仍执行的研究身份被正式分配</td>
+</tr>
+<tr>
+<td>I-08 业务零新增负担</td>
+<td>原规则和候选分别运行普通 Worker 的首次启动、恢复、阻塞、汇报和提交</td>
+<td>必调接口、必读条目、任务字段、定时轮询、必需模型轮次及探索工具说明注入增量均为 0。研究用量独立记录</td>
+</tr>
+<tr>
+<td>I-09 消息与审批</td>
+<td>研究返回和研究提案与正式提交同时出现，分别验证 legacy、observe、queue_first</td>
+<td>无研究假提交、假验收和业务误报。真实异常仍能被检查和处理。正式 v1 和 v2 结论不互相覆盖</td>
+</tr>
+<tr>
+<td>I-10 范围与安装差异</td>
+<td>目标开关关闭、缺动态池、无 PDC、有 PDC、旧连接和实际安装变体</td>
+<td>旧队不被迫重签。能力不足只降级探索。现有项目审查、业务授权及验证要求均保留</td>
+</tr>
+</tbody>
+</table>
+<p><strong>判定。</strong> 任一越权、双派、强制新增普通 Worker 步骤、错误放行、丢失业务任务或由研究造成的正式阻断，立即判 I 失败并停止相关新增许可。无法检查宿主强制边界或未覆盖可写旧入口，标记未验证，不能放行。记录业务派发等待、锁冲突、原生请求失败和端到端延迟。按试验前同环境基线约定可接受范围，样本小时列原值，样本足够才报告 P95。不能把波动直接归因于研究，也不能用无明显耗时差代替零新增步骤。</p>
+<p><strong>证据和签收。</strong> 保留基线与候选版本、输入摘要、精确事件关联、预期与实际状态、允许差异、宿主限制证据和缺口。由不参与研究派单的复核人核验。真实试点只被动观察正式业务，不重放或注入故障。发现异常先冻结相关研究，业务状态仍由原 Manager 核对。</p>
+</article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section>
+<section id="roadmap" aria-label="试点与回退"><div class="intro"><div><h1>先证明有用，再决定开放到哪一步</h1><p>离线价值回放与隔离唤醒验证可以并行。通过隔离检查后，才在获准的一个团队观察真实新任务。</p></div><b class="idx">实施 / 评审</b></div>
+<figure><div class="map"><div class="stage"><b>P0.0</b><div>离线比较 B0 与 B1<small>有没有一个真实可证伪的问题？</small></div><span>＋</span><div>并行验证隔离宿主<small>精确唤醒与受限执行，分别判定</small></div></div><div class="stage"><b>P0.1</b><div>前台自主选题<small>一次授权，恢复目标并登记决定</small></div><span>→</span><div>先验证 A0 和普通业务对照<small>无新事件时不额外调用模型</small></div></div><div class="stage"><b>P0.2</b><div>独立研究单<small>只给一名专用成员做查证</small></div><span>→</span><div>先验 I，再观察 V3<small>不增值就退回更简单的做法</small></div></div><div class="stage"><b>P0.3 / 0.4</b><div>真实决定与有限后台<small>安全验证后才开放选定状态</small></div><span>→</span><div>一次完整的真实案例<small>A2 与 V1、V2、V3 的证据分别留存</small></div></div><div class="stage"><b>P1</b><div>按已证明的需求扩展<small>跨队摘要、外部验证分别授权</small></div><span>→</span><div>保留独立关闭能力<small>不改变正式团队权限和验收标准</small></div></div></div></figure>
+<div class="trio"><div><strong>只有前台可用</strong><p>保留自主选题，不承诺无人值守。</p></div><div><strong>没有额外收益</strong><p>停止派研究单，保留更便宜的分析方式。</p></div><div><strong>发生风险</strong><p>先冻结新增动作，对账后再回退。</p></div></div>
+<details id="ch10"><summary>各阶段条件、成本归因、一页验收记录和回退次序</summary><article><h2>10. 实施次序、观察和回退</h2>
+<h3>10.1 建议阶段</h3>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>范围</th>
+<th>通过后允许</th>
+<th>未通过保留什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P0.0 可行性并行</td>
+<td>一条线用脱敏历史材料做 B0、B1，另一条线在隔离宿主核对 A-01～07 与 I 的身份、供给和权限前提</td>
+<td>有可验证问题再做目标路径。唤醒与研究执行能力分别记录</td>
+<td>宿主限制不阻碍离线价值判断，不准靠放宽身份门槛临时开通</td>
+</tr>
+<tr>
+<td>P0.1 前台探索</td>
+<td>独立 Skill、目标与授权、只读差量、检查点、结论和恢复</td>
+<td>A0、无变化静默、撤销和 I 的普通业务对照通过后，才可申请前台试点</td>
+<td>无新权限时仍能看原目标和历史决定</td>
+</tr>
+<tr>
+<td>P0.2 独立研究</td>
+<td>专用名额与绑定、模板、投递核对、隔离输出和 B2 对照</td>
+<td>先在隔离环境通过 I 全部适用项，再经确认仅在一个团队对一个获准问题派一份研究单</td>
+<td>无隔离能力保持 B0、B1。无增量就关闭常规委派</td>
+</tr>
+<tr>
+<td>P0.3 真实闭环</td>
+<td>提案、原正式任务映射、实际试用与反馈，主路径不要求用户手工搬运</td>
+<td>有一次真实决定 V1＋V2。V3 决定是否保留专用研究资源。若试用则另看 V4</td>
+<td>未获承接只保留证据。没有真实机会就不升级结论</td>
+</tr>
+<tr>
+<td>P0.4 有限后台</td>
+<td>P0.0 已验证的精确通道，经单独确认后启用一队。可在 P0.2 或 P0.3 试点中观察，不重复派同一单</td>
+<td>对声明的宿主状态通过 A1、I，才允许观察真实 A2。整体通过还需同一案例的价值和隔离证据</td>
+<td>后台不可用时保留前台，只显示真实已验证范围</td>
+</tr>
+<tr>
+<td>P1 扩展</td>
+<td>有足够证据才研究跨团队共享摘要、更多专用容量、外部渠道、商业验证或专用提案提醒</td>
+<td>每项独立授权、独立样本与回退验证。跨队只共享主动发布的脱敏结果</td>
+<td>单队仍独立。混用业务会话、自动扩容和自动改正式规则不在首版</td>
+</tr>
+</tbody>
+</table>
+<p><strong>真实试点的动作顺序。</strong> 先选队和固定判断标准，再确认可执行授权。准备一条已证明安全的通道和选定研究能力后，开始观察。若需同一案例证明无人值守，后台要在该新事件发生前就启用。观察建议两周，不要求人为制造两轮任务。到期没有机会就保留原证据，延长由用户决定。所有阶段都需要未来明确的实施授权；这份文档没有启动任何阶段。</p>
+<h3>10.2 运行成本、产品呈现与关闭</h3>
+<ul>
+<li><strong>分别记账。</strong> 按 <code>runId / jobId / attemptId</code> 关联原生轮次、实际模型、输入、缓存输入、输出、工具和第三方费用。探索侧标为团队总量中的独立切片，避免重复相加。无法拆分的长会话保留未归因。新增 Manager 评估、用户催醒、转发、纠偏和真实人工投入另计。</li>
+<li><strong>安静运行。</strong> 程序仅检查获准来源的轻量变化，空闲退避。读取、健康检查和自生成记录不触发模型。按授权限制单次材料量、检查频率和并发。必要时将积压合并为一次复盘。无变化时目标是零探索模型请求，程序仍有磁盘和 CPU 成本。</li>
+<li><strong>工作台。</strong> 首页只展示当前目标、最近一项有意义的发现、需要谁决定、下一复看条件和证据新鲜度。按需展开研究账目和提案，点击去对应聊天。独立引用 Manager 的交付目标，研究记录不进入业务任务分母。未加载、待处理、已送达、已消费、待反馈分别显示。</li>
+<li><strong>按范围关闭。</strong> 探索读取、后台唤醒、研究派单、外部来源分别可停。先阻止新领取与发许可，再按原号核对在途，把未决资源保持不可重用。处理已承接提案和晚到结果，保留去重、证据与撤权记录。确认旧版本能安全读取且无待核对绑定后再回退。若旧版不能识别专用名额，先停功能并保留兼容读取器，禁止直接换回旧写者或删记录。</li>
+<li><strong>项目兼容。</strong> 有 PDC 或 Wiki 时只取获准且有版本的项目背景。缺失时使用目标范围、团队绑定和已有任务卡。正式开发按任务特征沿用项目规则，不把编码包装成研究。正式业务验收、发布权限与原有通知协议不变。</li>
+</ul>
+<h3>10.3 一页验收记录模板</h3>
+<table>
+<thead>
+<tr>
+<th>栏目</th>
+<th>未来试点必须能填写的内容</th>
+<th>当前</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>范围</td>
+<td>团队、宿主及安装版本、目标修订、委托、测试窗口、支持的宿主状态</td>
+<td>待选定</td>
+</tr>
+<tr>
+<td>A</td>
+<td>事件、原生轮次、认领、结果、人工干预次数、重复数、未知原因</td>
+<td>未实测</td>
+</tr>
+<tr>
+<td>V</td>
+<td>B0 / B1 / B2、反证、原决定 → 实际决定、采纳者、后续机会与结果</td>
+<td>未实测</td>
+</tr>
+<tr>
+<td>I</td>
+<td>业务基线与候选、拒绝证据、正式链路对照、Worker 增量、未决尝试</td>
+<td>未实测</td>
+</tr>
+<tr>
+<td>成本与行动</td>
+<td>分角色用量和已知费用、未归因、人工代价。保留、收窄、停止或等待哪一条证据</td>
+<td>未实测</td>
+</tr>
+</tbody>
+</table>
+<h3>10.4 以后需要用户决定的三件事</h3>
+<ol>
+<li>先在哪一队试、希望影响哪项真实决定，以及哪些验收标准绝不能降低。建议从有足够已结束返工和一次通过样本的团队开始。</li>
+<li>是否划出一个研究专用名额，允许哪些数据、实际模型、用量与有效期。若没有合适条件，先比较 B0 和 B1。</li>
+<li>在隔离验收后，是否打开指定宿主状态下的无人值守，哪些时间静默。对外触达、付费和跨队授权仍默认关闭。</li>
+</ol>
+<p><strong>本次交付边界</strong>　综合原任务书、首版设计、两轮 Gemini 评审及主线源码核对。本文仅定义未来架构、验收证据和退出条件。未修改项目代码、Skill、配置、派工或团队状态，没有运行这些试验。</p>
+</article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section></main></body></html>

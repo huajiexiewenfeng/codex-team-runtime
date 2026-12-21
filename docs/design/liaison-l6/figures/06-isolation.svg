@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="426" viewBox="0 0 1200 426" role="img" aria-labelledby="isolateTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="isolateTitle">业务隔离验证。正式任务继续运行，研究侧失联后冻结作业，禁止交叉分配。</title><defs><marker id="isolateline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="isolateink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="isolateteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="isolateblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="isolategold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="isolatered" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="isolateviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="isolatemid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
+<rect x="0" y="0" width="1200" height="426" rx="14" fill="#fff" stroke="none" stroke-width="1.25"/>
+<rect x="16" y="17" width="1168" height="145" rx="16" fill="#f2f6ff" stroke="#d4e2f8" stroke-width="1.25"/>
+<rect x="16" y="258" width="1168" height="151" rx="16" fill="#fff9ee" stroke="#f1dfbd" stroke-width="1.25"/>
+<rect x="42" y="67" width="232" height="76" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="158" y="99.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">Manager</text>
+<text x="158" y="124.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">派发正式任务</text>
+<rect x="336" y="67" width="232" height="76" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="452" y="99.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">业务 Worker</text>
+<text x="452" y="124.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">沿用原启动与恢复</text>
+<path d="M274 105 L335 105" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolateblue)"/>
+<rect x="635" y="67" width="232" height="76" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="751" y="99.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">提交与通知</text>
+<text x="751" y="124.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">保留原流程</text>
+<path d="M568 105 L634 105" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolateblue)"/>
+<rect x="925" y="67" width="232" height="76" rx="13" fill="#eaf1ff" stroke="#b5c9ef" stroke-width="1.25"/>
+<text x="1041" y="99.3" font-size="18" fill="#2756ae" font-weight="700" text-anchor="middle">独立验收</text>
+<text x="1041" y="124.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">返工或通过</text>
+<path d="M867 105 L924 105" stroke="#2756ae" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolateblue)"/>
+<rect x="42" y="309" width="232" height="76" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="158" y="341.3" font-size="18" fill="#182E44" font-weight="700" text-anchor="middle">Liaison</text>
+<text x="158" y="366.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">提出一份研究单</text>
+<rect x="336" y="309" width="232" height="76" rx="13" fill="#fff" stroke="#d7e1e9" stroke-width="1.25"/>
+<text x="452" y="341.3" font-size="18" fill="#182E44" font-weight="700" text-anchor="middle">研究专用 Worker</text>
+<text x="452" y="366.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">限定输入和工具</text>
+<path d="M274 347 L335 347" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolategold)"/>
+<rect x="635" y="309" width="232" height="76" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="751" y="341.3" font-size="18" fill="#9e5517" font-weight="700" text-anchor="middle">回执丢失</text>
+<text x="751" y="366.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">可能已执行</text>
+<path d="M568 347 L634 347" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolategold)"/>
+<rect x="925" y="309" width="232" height="76" rx="13" fill="#fff3df" stroke="#ecc893" stroke-width="1.25"/>
+<text x="1041" y="341.3" font-size="18" fill="#9e5517" font-weight="700" text-anchor="middle">只封存本作业</text>
+<text x="1041" y="366.3" font-size="15.5" fill="#526579" font-weight="450" text-anchor="middle">查原号，不重发</text>
+<path d="M867 347 L924 347" stroke="#9e5517" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#isolategold)"/>
+<text x="42" y="49" font-size="17" fill="#2756ae" font-weight="700" text-anchor="start">业务侧  /  交付步骤与基线一致</text>
+<text x="1155" y="49" font-size="16" fill="#2756ae" font-weight="650" text-anchor="end">业务 Worker 新增强制步骤 = 0</text>
+<text x="42" y="291" font-size="17" fill="#9e5517" font-weight="700" text-anchor="start">故障注入  /  只作用于研究环境</text>
+<text x="1155" y="291" font-size="16" fill="#9e5517" font-weight="650" text-anchor="end">不得释放未知资源</text>
+<path d="M38 210 L112 210" stroke="#526579" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<path d="M1092 210 L1166 210" stroke="#526579" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 6" />
+<rect x="131" y="192" width="222" height="30" rx="7" fill="#f3f6fa" stroke="none" stroke-width="1.25"/>
+<text x="242" y="212.5" font-size="16" fill="#182E44" font-weight="650" text-anchor="middle">名额统一核算</text>
+<rect x="371" y="192" width="222" height="30" rx="7" fill="#f3f6fa" stroke="none" stroke-width="1.25"/>
+<text x="482" y="212.5" font-size="16" fill="#182E44" font-weight="650" text-anchor="middle">会话不可混用</text>
+<rect x="611" y="192" width="222" height="30" rx="7" fill="#f3f6fa" stroke="none" stroke-width="1.25"/>
+<text x="722" y="212.5" font-size="16" fill="#182E44" font-weight="650" text-anchor="middle">研究无业务写权</text>
+<rect x="851" y="192" width="222" height="30" rx="7" fill="#f3f6fa" stroke="none" stroke-width="1.25"/>
+<text x="962" y="212.5" font-size="16" fill="#182E44" font-weight="650" text-anchor="middle">等待时不占业务锁</text>
+</svg>
