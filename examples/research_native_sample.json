@@ -1,0 +1,1 @@
+{"plan":{"template":"binary-rate-v1","question":"rate difference?","hypothesis":"A higher","alternative":"selection","falsifier":"gap below threshold","baseline":"observe","direction":"A>B","minKnown":1,"minGapBps":5000},"rows":[{"ref":"r0","group":"A","value":1},{"ref":"r1","group":"B","value":0},{"ref":"r2","group":"B","value":null}]}

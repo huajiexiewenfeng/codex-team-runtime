@@ -83,6 +83,11 @@ class Pool:
         self.store = RegistryStore(file)
         if self.store.path != file:
             _fail("POOL_CORRUPT", "Pool file must be adjacent to Registry")
+        self.research = None
+        if registry.get("researchPool", {}).get("team") == team["id"]:
+            self.scope["version"] = 2
+            if not file.is_file() or file.stat().st_nlink != 1 or file.stat().st_mode & 0o077:
+                _fail("POOL_CORRUPT", "Missing or unsafe isolated pool")
         self.limit = DEFAULT_MAX
         self.short_name = None
         self.number = 0
@@ -128,6 +133,10 @@ class Pool:
 
     def _apply(self, event):
         req = event["request"]
+        if self.scope["version"] == 2 and req.get("action") == "research_transition":
+            from .research_capacity import apply_event
+            apply_event(self, event)
+            return
         validate(req)
         op = req["operation_id"]
         if (op in self.events or req["team_id"] != self.team["id"]
@@ -168,10 +177,12 @@ class Pool:
                 pending.append(slot)
             elif member["lifecycle"] == "active":
                 members.append(slot)
+        held = int(bool(self.research and self.research["phase"] != "retired"))
         return {**self.scope, "teamRevision": self.team["revision"], "poolRevision": len(self.events),
                 "teamShortName": self.short_name, "maxDynamicWorkers": self.limit,
                 "size": len(members), "reserved": len(pending),
-                "available": max(0, self.limit - len(members) - len(pending)),
+                "available": max(0, self.limit - len(members) - len(pending) - held),
+                **({"researchOccupied": held} if self.scope["version"] == 2 else {}),
                 "members": members, "pending": pending}
 
     def _slot(self, key):
@@ -240,6 +251,11 @@ class Pool:
         if (req["expected_revision"] != self.team["revision"]
                 or req["expected_pool_revision"] != len(self.events)):
             _fail("REVISION_CONFLICT", "Refresh pool and team revisions")
+        if action == "configure_pool" and self.scope["version"] == 2:
+            view = self.view()
+            floor = self.research["floor"] if view["researchOccupied"] else 0
+            if req["maxDynamicWorkers"] < max(floor, view["size"] + view["reserved"]) + view["researchOccupied"]:
+                _fail("POOL_FULL", "Drain occupied isolated capacity first")
         event = {"request": req}
         if action == "reserve_dynamic":
             if self.short_name not in (None, req["team_short_name"]):

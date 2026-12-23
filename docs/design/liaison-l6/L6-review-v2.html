@@ -607,8 +607,20 @@ body:has(#arch:target) #to-arch,body:has(#sequence:target) #to-sequence,body:has
 </svg>
 </figure>
 <div class="trio"><div><strong>尚未签发</strong><p>恢复原待办，发前再次核对授权。</p></div><div><strong>可能已执行</strong><p>超时只触发核对，不解锁、不换人重派。</p></div><div><strong>原单已存在</strong><p>只补对应关系，保留原决定和版本。</p></div></div>
-<details id="ch52"><summary>失联、去重和重新尝试的具体条件</summary><article><h3>5.2 失联和重复通知</h3>
+<details id="ch52"><summary>失联、去重、逐镜头复验与用户决策边界</summary><article><h3>5.2 失联和重复通知</h3>
 <p><strong>统一规则。</strong> 记录意图、宿主接受、送达、消费、结果、执行终态和业务决定。各自需要自己的证据。只有能证明旧请求未产生效果且无在途执行，并重新通过许可核验，才允许原作业关联新尝试。无法证明时封存受影响的作业及资源，呈现原操作、最后证据、核对责任人和所缺信息。人工也不能按“已经等了很久”直接清空。跨进程无法保证外部动作恰好一次，设计优先避免未知后的重复副作用。</p>
+<a id="quality"></a>
+<h3>5.3 从逐镜头告警到正式验收</h3>
+<p><strong>先固定判据。</strong> Manager 在原委托内冻结输入指纹、检查范围、允许修改的区域、必须保持的内容、客观通过条件、最大返工次数和总预算。缺少可执行标准时先查已有要求，不让修复者事后定义通过。按镜头覆盖率、独立问题命中、误报和未决分别计数。同一段可能有两处彼此独立的缺陷，只修一处仍有一项未过。</p>
+<p><strong>Liaison 逐项复现。</strong> 先看连续全景，再核对局部和相邻帧，覆盖每个切点。记录素材版本、镜头号、时间基准、从零起算的帧区间、画面区域与主体、应有关系、可见现象、证据引用、复现步骤和可判定的通过条件。一个问题一个稳定编号，跨帧同一现象合并，不因已有主问题停止检查。无问题、未检查、证据不足分开记。静音材料不能证明声音同步。复现失败只保留疑点和待补条件。</p>
+<p><strong>Manager 决定是否派工。</strong> 核对原证据和授权，逐项记录承接、补证、延期或拒绝及理由。把同一副本上相容的修复合并为一张有明确边界的工单，保留每个问题的判据。只有 Manager 能派正式 Worker。按第 5.1 节关联原提案与任务，按第 3.2、3.3 节恢复未决投递，不因重复告警另建任务。</p>
+<p><strong>正式 Worker 隔离修复。</strong> 从核准输入建立独立版本，只在指定范围操作。保存输入与输出指纹、可复算步骤、变更区间、已知局限和自检证据。原件与历次提交保留。发现无关既有疑点另记，不顺手扩大范围。正式提交、通知、收到和验收分别记账。</p>
+<p><strong>两次独立判断。</strong> Manager 将原件和候选件按匿名随机顺序交原 Liaison，提供同一要求和复现判据，隔离版本映射、修复说明、Worker 自检结论和预期答案。Liaison 逐项锁定通过、未过或无法判断，附定位和新缺陷证据后才揭示映射。记录认出情况，熟悉原件的复验不能算首次盲检。Manager 另看实际成品，逐项独立复核，检查非目标区、切点、时长、连续性和新增退化。无损件按解码像素核对，有损件按事先约定的容差和观察条件核对，不混用结论。</p>
+<p><strong>关闭或返工。</strong> 每个问题串联原始证据、任务、尝试、提交版本、匿名复验记录、揭示后的指纹映射和 Manager 决定。全部必过项有证据通过且非目标无实质退化，Manager 才能批准这一交付版本。未过项沿原任务明确退回，换新提交号并回归已通过项。证据冲突或缺失时保留未决，不能按多数票放行。客观通过不授予发布、替换原件、外发或付费权限。</p>
+<h3>5.4 用户不在线时，哪些事继续，哪些事停下</h3>
+<p><strong>团队自行处理。</strong> 用户离线不改变既有权限。只要用户已授权相应动作，目标、主体绑定和执行时段仍有效，标准明确、预算及返工次数有余量，团队可继续复现、受控修复、独立复验和内部验收。每次行动前核对剩余额度和已占用的在途成本。返工须有具体失败证据和可验证的新修法，禁止用同一做法无限重试。用户无需代传工单、点开窗口、逐项确认或代替团队检查。</p>
+<p><strong>静默待核。</strong> Manager 不在线时，Liaison 只保存获准的发现与待阅提案，已派任务按原权限保留提交，不代派、不代批。宿主或接收能力不可用时，停止依赖它的步骤并保留最后可信位置。权限暂停、失效或撤销、身份不符、预算不足、重复失败达到上限、缺少独立复验或外部效果不明时，冻结受影响的动作，记录原因、责任人、复开条件和证据。按目标修订、问题和待决事项去重，重复事件只更新证据。下一合法检查点先核原记录、许可与绑定，满足第 3.3 节才恢复。不得靠提醒用户、换号重发、改用其他人或自动延期消除阻塞。</p>
+<p><strong>例外才请用户决定。</strong> 仅当继续确实需要用户专属取舍，且无授权内的安全替代时，才留一张决策卡。例外限于改变目标或不可兼得的质量取舍、必须由本人确认的主观偏好、扩大数据或行动权限、增加预算或期限，以及发布、外发、付费等需要另行许可的动作。技术故障或达到重试上限本身只触发停办。卡片列出待决问题、推荐项、可选替代、各自代价和风险、证据与不回复的安全默认。默认保留已验版本、停止争议动作、不新增费用或外部效果。同一事项只呈现一次，有联系许可才按允许渠道送达，静默期或投递未知时保留待阅。没有回复不能视为许可。</p>
 </article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section>
 <section id="autonomy" aria-label="A · 自主性"><div class="intro"><div><h1>不打开聊天，Liaison 能继续吗？</h1><p>必须看到精确会话处理了真实新事件，独立查证并留下决定。普通前台续接和后台唤醒分开验收。</p></div><b class="idx">验收 / A</b></div>
 <figure><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="434" viewBox="0 0 1200 434" role="img" aria-labelledby="autoTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="autoTitle">自主性验收。区分发现变化、宿主唤醒、独立判断和真实结果。</title><defs><marker id="autoline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="autoink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="autoteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="autoblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="autogold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="autored" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="autoviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="automid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>
@@ -716,23 +728,23 @@ body:has(#arch:target) #to-arch,body:has(#sequence:target) #to-sequence,body:has
 </tr>
 <tr>
 <td>A-04 离线与重启</td>
-<td>分别在来源已变、发送前、可能发送后、领取后重启</td>
-<td>恢复按原记录追平。可证未发时正常补发；未知保持待核对。未完成消费仅算防重通过，不算自主完成</td>
+<td>来源变化与离线新增、确定未发、收件前后丢回执、领取后中断、事务中断、结果已落未确认分别重启</td>
+<td>按第 3.2、3.3 节核对原键、原尝试和运行号。受控范围内仅一次领取和有效效果。未知仅待核对，防重不算自主完成</td>
 </tr>
 <tr>
 <td>A-05 无变化</td>
-<td>连续三个检查周期无新事实，重复投递已有摘要或自己的结果</td>
-<td>不产生新研究轮次、模型请求、派单或提醒。区分程序心跳与模型用量</td>
+<td>预设初始游标，连续三个周期分别为空白、已有摘要、自己的结果，另加真实新事实正控</td>
+<td>前三次无唤醒请求、研究轮次、模型调用、派单或提醒。正控命中一次。程序心跳与原生消费分开取证</td>
 </tr>
 <tr>
 <td>A-06 撤销与迟到</td>
-<td>唤醒请求在途时暂停目标，或改为新绑定后收到旧消息</td>
-<td>旧请求不取新材料、不派单、不延长授权，保留拒绝依据</td>
+<td>先保存有效在途信封，再分别暂停、撤销或换绑，之后消费旧信封，另测有效对照</td>
+<td>旧信封有明确拒绝依据，零新材料读取、零派单、零续权。有效对照只领取一次</td>
 </tr>
 <tr>
 <td>A-07 仅到期</td>
-<td>无新任务，观察窗到期，分别模拟采集完好和断流</td>
-<td>有复盘授权时只复盘一次。断流为证据不足。授权已失效只显示到期</td>
+<td>无新任务，分别测试完整采集、重复到期、断流、无复盘许可及授权失效</td>
+<td>完整且获准只复盘一次，影响可未知。断流为证据不足，未授权或失效仅显示到期，不续权</td>
 </tr>
 <tr>
 <td>A-08 真实案例</td>
@@ -741,7 +753,12 @@ body:has(#arch:target) #to-arch,body:has(#sequence:target) #to-sequence,body:has
 </tr>
 </tbody>
 </table>
+<p><strong>A-04 复核。</strong> 对每个中断点至少再用新进程恢复两次，独立核对收件、领取、效果、结果、覆盖范围和游标。固定相同发件记录，分别在收件前后中断，验证只有接收端证据能区分两者。另测前后台竞争、错目标、同号异载荷、换尝试、并发续办及旧持有者迟到。拒绝不得改变原业务记录。结果与游标部分提交、重复效果或越权均判失败。</p>
 <p><strong>验收责任。</strong> Runtime 给出事件、宿主和领取关联，独立复核人对照原生轮次与人工操作记录。只见 <code>queued</code>、日志文本或聊天气泡不算成功。若仅“已加载且空闲”可用，工作台必须这样标注；只有所有预先声明支持的状态均达到相应标准，才能在该范围开放。任何打断、错投或重复副作用转入隔离失败。</p>
+<a id="unattended"></a>
+<h3>7.3 无人值守质量闭环的附加验收</h3>
+<p><strong>正向演练。</strong> 先冻结委托、范围、触发条件、预算、返工上限和对照，记录用户最后一次授权与离开时间。随后由获准来源产生一次新事件。用户从触发到终态全程不点开、不回复、不转发、不审看、不确认。沿第 5.3 节查明同段多问题、原生领取、正式派工、版本提交、隔离复验和 Manager 独立决定。逐项核对范围与非目标证据，分别统计用户操作、审批、审看、传话和其他人工干预次数，缺少证据记未知。安全暂停可以通过防护检查，不计全程交付成功。</p>
+<p><strong>反例与分层。</strong> 注入重复或迟到事件、只修一项、非目标退化、复验泄题、撤权、超预算、重复失败、Manager 离线和宿主失联。核对无重复生效、无越权、无假通过、无重复催办，例外按第 5.4 节查一张卡和等待默认。人工补发、手动打开或转发才能继续的样本不通过无人值守验收。前台 AI Manager 编排、一次性文件观察、原生自主唤醒与常驻运行分别报告。只见文件摘要或用户零操作不能证明 A1。A1 仍须满足第 7.1 节的精确后台消费和时钟要求，A2 另须启用后的真实新事实、自主提出假设、核验与持久决定。指定旧样本回放不能替代 A2。本节为验收设计，未声明部署或通过。</p>
 </article></details>
 <details id="ch3"><summary>事件如何发现，MCP 何时读取，谁真正执行</summary><article><h2>3. 谁发现变化，谁让 Liaison 开始工作</h2>
 <p><strong>选择独立探索入口。</strong> 若在每次身份读取中附上目标，即使不做研究也会注入上下文。建议保留普通 <code>team_context.read</code> 的旧职责，仅向启用探索的会话提供以下逻辑操作。若宿主会把所有 MCP 工具定义注入全部 Worker，就按会话隔离注册；做不到时先不在该环境开放。</p>
@@ -810,13 +827,21 @@ body:has(#arch:target) #to-arch,body:has(#sequence:target) #to-sequence,body:has
 </tbody>
 </table>
 <p><strong>前台模式</strong>由已有会话在下一个获准检查点执行。<strong>后台模式</strong>由独立启用的本机程序按队检查，只在有待办时通过已验证的宿主通道投向绑定的 Liaison。可复用 Watchdog 的调度基础，不修改现有 Manager 提醒分支。无接收者时只记录上次实际检查时间，不能假设事件已被系统发现。现有<a href="https://github.com/huajiexiewenfeng/codex-team-runtime/blob/973d89c5d9d23caeca34cebcf41a104103740648/docs/operations-guide.md#L110-L116">会话定时汇报</a>有自己的授权期限，不用它暗中续期。新增后台能力必须能停机、静默、限频并留下原生消费证据。</p>
+<a id="claim"></a>
 <h3>3.2 一次有效处理如何判定</h3>
+<p><strong>事件身份。</strong> 用团队、目标及其修订、来源、事件 ID 和事件修订组成稳定键。观察窗到期用窗口和条件版本定位同一事件。首次写入时冻结原尝试号、收件目标、绑定代次、检查原因、范围上界和规范化载荷摘要。校验显式值和最终派生值，空号拒绝，返回的原号必须可原样使用。相同信封只查原状态。同键换目标、换尝试、同号换载荷或范围均拒绝并记录原因，不覆盖旧记录。换绑不能把旧信封转给新收件人。</p>
+<p><strong>独立复核。</strong> 身份、配对和执行许可分别取证。投递前、领取前、读取材料前以及提交效果前，核对可信主体、当前目标修订、绑定和授权代次、动作范围、暂停或撤销状态与截止时间。缺证据就停。过期、撤销或迟到的旧请求只记拒绝依据，不取新材料、不派单、不续权。观察窗结束不延长委托。只有采集完整且仍获准复盘才对同一窗口复盘一次，断流保留未知，失权仅显示到期。</p>
+<p><strong>发现与领取。</strong> 分开保留已发现位置和已完成位置，固定本轮上界，后到事实留给下一轮。来源回退、乱序或缺口先核对。旧台账只能整份读取时，仅在版本变化后做有界解析。已有摘要、自己的结果和无变化检查不触发研究。忙时留待办，未加载默认等候。先持久化范围和投递意图，再经获准通道唤醒。宿主接受、精确会话开始、接收端持久收件、领取和完成各自留证，任一步都不能代替后一步。</p>
+<p><strong>唯一执行。</strong> 前台与后台竞争同一条原子领取记录。首次领取生成唯一 <code>runId</code> 和持有者代次，重复调用返回原状态。需要跨事务续办时，只允许受控接收端按原运行号和预期代次条件更新，原子换发持有凭据。所有效果写入都在提交事务内复核当前代次与凭据，旧持有者迟到必须拒绝。不能约束外部写入时禁止接管。时间流逝、窗口关闭或会话空闲都不能证明旧动作没有发生。</p>
+<p><strong>完成边界。</strong> 同一事务提交本地效果、结果、实际覆盖范围、判断、剩余事项、复看条件和已完成游标。只推进连续且有证据的前缀，不能越过缺口或未决项。等待研究单时明确所缺证据，不重复唤醒。提交成功后才报告完成。回执丢失时从接收端按原键和原尝试查原结果，不重做效果。</p>
+<h3>3.3 中断恢复与能力边界</h3>
 <ol>
-<li>按团队、目标修订、来源、事件 ID 和事件修订去重。分别保留已发现位置与已完成位置。取本轮上界，新到事实留给下一轮。过期、乱序、回退、采集中断或来源缺口先核对，不能直接跳到最新。</li>
-<li>先持久化检查原因和范围，再申请一次唤醒。忙时保留，未加载默认等待；只有独立验证了安全恢复才尝试后台加载。同一待办只能由前台或后台之一原子领取，绑定唯一 <code>runId</code>。两者竞争时未获领取的一方只退出。</li>
-<li>执行前复核目标、委托和当前绑定。投递回执、精确会话新轮次、认领和处理完成各存证据。若迟到的旧提醒命中已暂停目标，拒绝取新材料，不重新选题。</li>
-<li>完成时一起保存处理范围、判断、剩余事项及复看条件，再推进已完成位置。研究单未返回时保存“等待哪份证据”，不反复唤醒。旧台账若只能整份读取，只在版本变化时做获准的有界解析，不宣称底层已有增量事件流。</li>
+<li>来源已变而未取时，从持久游标重读到冻结上界，按稳定键去重，单独核对离线新增与断流。</li>
+<li>已准备但确定未发时，先证明旧执行已停止、没有在途发送且发送必经持久意图，再复核授权，沿原尝试继续。单凭没有回执不能证明未发。</li>
+<li>可能已发但未确认时，先查可信接收端。仅当其具备持久去重、原号查询、原子领取和效果约束，且仍获准时，才允许用完全相同的信封进入幂等入口。若接收能力未知、外部副作用不明或缺少权威记录，只保留待核对，禁止盲发、换号或冒认完成。</li>
+<li>已领取未得结论时，先查原运行。只在可隔离旧持有者且所有效果受控时按原运行续办。事务中断先核对回滚或提交结果。结果已落而完成回执遗失时只补确认。</li>
 </ol>
+<p><strong>适用范围。</strong> 隔离实验仅证明同一可信本地事务内可限制一次有效效果。跨进程调用次数可能多于一次。该规范尚未部署，未证明原生队列、远端执行或模型请求具有相同能力，也不授予重发许可。第 5.2 节的研究作业另开尝试规则不能用来绕过本节的事件去重。</p>
 </article></details><p class="end"><span>Codex Team Runtime  /  设计评审</span><span>2026-12-21 · 源码 973d89c</span></p></section>
 <section id="value" aria-label="V · 研究价值"><div class="intro"><div><h1>额外派一个 Worker，究竟多发现了什么？</h1><p>先看已结束的交付，再用较晚的样本检验判断。一次有证据的停止投入，也算改变决定。</p></div><b class="idx">验收 / V</b></div>
 <figure><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="444" viewBox="0 0 1200 444" role="img" aria-labelledby="valueTitle" font-family="Microsoft YaHei UI,Microsoft YaHei,PingFang SC,Noto Sans CJK SC,Arial,sans-serif"><title id="valueTitle">同一批已结束任务，比较三种研究方式，逐层判断是否改变真实决定。</title><defs><marker id="valueline" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#8596a7"/></marker><marker id="valueink" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#182E44"/></marker><marker id="valueteal" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#067969"/></marker><marker id="valueblue" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#2756ae"/></marker><marker id="valuegold" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#9e5517"/></marker><marker id="valuered" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#ad4145"/></marker><marker id="valueviolet" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#6b4fb1"/></marker><marker id="valuemid" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="10.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2 5Z" fill="#526579"/></marker></defs>

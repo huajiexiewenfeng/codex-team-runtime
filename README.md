@@ -1,5 +1,10 @@
 # Codex Team Runtime
 
+> **personal-mac · 个人 Mac 开发分支**
+> 本分支的长期目标、主动建议和反馈复看仅供受控前台按需调用。检出分支不会安装、部署或启用后台任务。下方发布版安装与升级说明不用于启用这些实验能力。
+
+首次体验请在独立的 `personal-mac` 检出目录运行 `git branch --show-current` 确认分支。已有 Python 3.10+ 与 Node.js 22+ 时，直接运行 `python3 -IBS examples/initiative_demo.py`。示例使用临时合成团队，无需凭据。详见[试用步骤与权限边界](examples/initiative.md)。个人配置、Wiki、凭据及运行数据请放在仓库外。
+
 **让多个 Codex 会话一起交付一项任务。** 你和 Manager 定方案，Worker 分头执行，Manager 核对结果、安排返工并验收。下次打开对话，团队可以从已有记录找回分工和进度。
 
 [验收示例](#三项测试都过了为什么还要返工) · [成员与模型用量](#成员与模型用量) · [工作台图集](docs/workbench-tour.md) · [离线体验](#离线体验) · [安装与升级](#安装与升级) · [第一次组队](#第一次组队) · [操作手册](docs/operations-guide.md) · [发布版本](https://github.com/huajiexiewenfeng/codex-team-runtime/releases)

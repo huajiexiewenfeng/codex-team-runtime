@@ -52,7 +52,7 @@ T7 的冻结模块为 `test/fixtures/e03-legacy-recovery-82bd910.txt`，LF 规�
 
 - 未改当前已安装 runtime、全局 Skill、MCP 配置或任何真实团队 state/ledger；未推送。
 - stdio SDK 注解/发现已验证，Codex 宿主实际审批、重连后的发现行为仍需安装阶段实测。
-- Windows 的受控进程树/锁回收已测试；POSIX 保守保留无法安全按句柄删除的锁，返回 cleanupStatus=required。没有跨平台自动清锁保证。
+- Windows 沿用 Job 与句柄删除。Mac 在下述条件下回收本次锁。其他 POSIX 保守保留，返回 cleanupStatus=required。
 - 超时测试覆盖子进程树、归属报告后及模拟原子 rename 后终止；不宣称覆盖所有操作系统崩溃、断电或磁盘故障窗口。
 - MCP 2.x 的闭合参数模型使用隔离的 SDK 私有集成点；升级 SDK 必须保留 stdio 契约回归。
 - 本轮是当前会话的实现与自测，未建立正式 Worker/Manager 验收流程，不能把自测写成独立验收。
@@ -65,3 +65,12 @@ T7 的冻结模块为 `test/fixtures/e03-legacy-recovery-82bd910.txt`，LF 规�
 当前会话原有工具目录仍为三个工具，需要重新连接 MCP 后核实实际加载。未通过真实宿主发送、未建立新团队、未启用 Hook 或定时器，不将本次安装视为已证明效率收益。
 
 备份、文件哈希、安装轮包、验证日志、回退检查与后续任务台账保存在 `E:\ai\skills-upgrade\artifacts\e03-local-install-20261002/`。源码回归中的冻结旧 writer 已与本机安装前版本按 LF 规范化逐字核对一致。
+
+
+## Mac 本地适配器超时恢复
+
+仅用于可信、不会逃离独立进程组的适配器。父进程确认子进程已回收、原进程组消失后，按本次调用的三条精确路径核对 stderr 持锁回执。E05 status 同样取得写锁。纯只读调用不回收。旧回执、重复回执、路径不符、链接、身份不明或平台能力缺失均不能授权清理。
+
+回执中的设备、inode 和纳秒时间来自已同步的 Node 句柄。Python 校验令牌、随机 nonce、实际子进程号、逐字节所有者记录、文件身份、单链接及属主，固定父目录和文件描述符。在同一父目录创建随机 0700 隔离目录，使用 renameatx_np 的 RENAME_EXCL 移入后再核对，只删除隔离目录内已复核的对象。若移动时遭遇替换则无覆盖回放，原位已被占用时保留隔离件，返回 required。禁止按年龄或 PID 清场。
+
+此操作不提供按 inode 条件改名。若有协议外写者在最终检查和移动间调包，公开名可能短暂空缺。需受信的目录、同账号和不绕过锁的写者。崩溃、中途关机或目录遭篡改时可能需人工核查隔离残留。complete 只说明检查当时允许路径无残锁。mutationUnknown 仍须按原操作号查状态，不能据此重发。测试见 python/tests/test_notice_darwin.py。

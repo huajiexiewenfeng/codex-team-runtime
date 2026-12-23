@@ -17,7 +17,13 @@ export function ownedLocks(token) {
         acquired.push({path,handle});
         await handle.writeFile(JSON.stringify(owner),'utf8');
         await handle.sync();
-        writeSync(2,JSON.stringify({e03Lock:owner})+'\n');
+        const receipt = {e03Lock:owner};
+        if (process.platform === 'darwin') {
+          const st = await handle.stat({bigint:true});
+          receipt.identity = [st.dev, st.ino, st.mtimeNs].map(String);
+          receipt.changed = String(st.ctimeNs);
+        }
+        writeSync(2,JSON.stringify(receipt)+'\n');
       }
       return await operation();
     } finally {

@@ -18,6 +18,10 @@
 
 ## 阅读与交接
 
+- [逐镜头复验与用户决策边界](./codex-team-runtime-L6-Liaison-v2.md#quality) · [无人值守附加验收](./codex-team-runtime-L6-Liaison-v2.md#unattended)。区分用户离线、Manager 离线与宿主不可用，内部验收通过仍须遵守独立发布许可。
+
+- [A-04 可靠领取与恢复](./codex-team-runtime-L6-Liaison-v2.md#claim) · [验收 A](./codex-team-runtime-L6-Liaison-v2.md#autonomy)。第 3.2、3.3 节规定原信封、持有者代次和完成游标。隔离验证只覆盖本地事务，外部效果不明时仅核对，未部署。
+
 - [创建目标与权限](./codex-team-runtime-L6-Liaison-v2.md#goals) · [MCP 如何触发探索](./codex-team-runtime-L6-Liaison-v2.md#triggers) · [专用研究名额](./codex-team-runtime-L6-Liaison-v2.md#pool)
 - [完整交接时序](./figures/02-sequence.svg) · [失联恢复](./figures/03-recovery.svg) · [内部与商业实验](./codex-team-runtime-L6-Liaison-v2.md#experiment) · [试点与回退](./codex-team-runtime-L6-Liaison-v2.md#release)
 - [离线交互图解 2.0](./L6-review-v2.html) 直接用浏览器打开仓库里的本地文件。GitHub 网页适合阅读 Markdown 和 SVG，HTML 不需要启动应用或服务器。

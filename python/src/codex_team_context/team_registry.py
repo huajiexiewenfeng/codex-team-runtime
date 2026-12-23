@@ -550,6 +550,9 @@ class TeamRegistry:
     def _require_unique_member(
         registry: dict[str, Any], member_id: str, host_id: str, thread_id: str
     ) -> None:
+        if "researchPool" in registry:
+            from .research_capacity import reject_business
+            reject_business(member_id, host_id, thread_id)
         for team in registry["teams"]:
             for member in team["members"]:
                 if member["id"] == member_id:
@@ -665,9 +668,12 @@ class TeamRegistry:
         )
 
     def _validated(self, value: Any) -> dict[str, Any]:
-        if not isinstance(value, dict) or set(value) != {
-            "schemaVersion", "registryId", "policyRevision", "teams", "operations"
-        }:
+        expected = {"schemaVersion", "registryId", "policyRevision", "teams", "operations"}
+        if isinstance(value, dict) and "researchPool" in value:
+            from .research_capacity import validate_domain
+            validate_domain(value, self.registry_path)
+            expected.add("researchPool")
+        if not isinstance(value, dict) or set(value) != expected:
             _fail("REGISTRY_CORRUPT", "Registry root fields do not match the schema")
         schema = value["schemaVersion"]
         if schema not in {REGISTRY_SCHEMA_VERSION, LATEST_REGISTRY_SCHEMA_VERSION} or isinstance(schema, bool):

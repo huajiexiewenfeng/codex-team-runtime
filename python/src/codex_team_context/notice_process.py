@@ -1,10 +1,11 @@
-"""Bounded E03 child lifecycle and conservative cleanup of owned Windows locks."""
+"""Bounded E03 child lifecycle and conservative cleanup of owned locks."""
 from __future__ import annotations
 import ctypes
 import json
 import os
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -99,6 +100,27 @@ def cleanup_owned(stderr: bytes, token: str, allowed_paths: set[str], *, read_on
 def invoke_notice_process(argv, payload: bytes, env, token: str, allowed_paths: set[str], *, read_only=False, timeout=10, cleanup_timeout=3):
     def error(code, **extra):
         return {"status":"error", "reasonCode":code, "readOnly":read_only, "hostActionExecuted":False, **extra}
+    def cleanup_after_exit():
+        if sys.platform != "darwin":
+            return cleanup_owned(stderr,token,allowed_paths,read_only=read_only)
+        from .notice_darwin import group_gone, recover
+        if proc.poll() is None or not group_gone(proc.pid):
+            return None
+        try:
+            if len(stderr) > MAX_BYTES:
+                return "required"
+            if read_only:
+                for path in allowed_paths:
+                    try:
+                        os.lstat(path)
+                    except FileNotFoundError:
+                        continue
+                    return "required"
+                return "complete"
+            return "complete" if recover(stderr, token, allowed_paths, proc.pid) else "required"
+        except (AttributeError, OSError, TypeError, ValueError, RecursionError, OverflowError):
+            return "required"
+
     proc = None; job = None
     try:
         proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -121,7 +143,9 @@ def invoke_notice_process(argv, payload: bytes, env, token: str, allowed_paths: 
             ended = proc.poll() is not None and (job.empty() if job else True)
             if not ended:
                 return error("EXECUTION_RECOVERY_REQUIRED",executionEnded=False,mutationUnknown=not read_only,cleanupStatus="required")
-            cleanup = cleanup_owned(stderr,token,allowed_paths,read_only=read_only)
+            cleanup = cleanup_after_exit()
+            if cleanup is None:
+                return error("EXECUTION_RECOVERY_REQUIRED",executionEnded=False,mutationUnknown=not read_only,cleanupStatus="required")
             return error("BRIDGE_TIMEOUT",executionEnded=True,mutationUnknown=not read_only,cleanupStatus=cleanup,nextAction="notice_status" if cleanup == "complete" else "recover-owned-locks")
         def failed_response(code):
             # An abnormal exit can leave the same owned locks as a timeout.
@@ -139,7 +163,9 @@ def invoke_notice_process(argv, payload: bytes, env, token: str, allowed_paths: 
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
-            cleanup = cleanup_owned(stderr,token,allowed_paths,read_only=read_only)
+            cleanup = cleanup_after_exit()
+            if cleanup is None:
+                return error("EXECUTION_RECOVERY_REQUIRED",executionEnded=False,mutationUnknown=not read_only,cleanupStatus="required")
             return error(code,executionEnded=True,mutationUnknown=not read_only,cleanupStatus=cleanup,
                          nextAction="notice_status" if cleanup == "complete" else "recover-owned-locks")
         if len(stdout) > MAX_BYTES or len(stderr) > MAX_BYTES:
