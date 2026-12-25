@@ -1,0 +1,183 @@
+"""Synthetic subprocess checks, with no installed models or external configuration."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+FAKE = '''
+import json
+from pathlib import Path
+
+class LocalModelError(Exception):
+    pass
+
+def health(home):
+    mode = (home/"mode").read_text()
+    if mode == "down":
+        raise LocalModelError("private diagnostic")
+    return {role: {"busy": mode=="busy" and role=="liaison"} for role in ("ceo","liaison")}
+
+def chat(home, role, system, prompt, *, max_tokens):
+    data = json.loads(prompt)
+    with (home/"calls").open("a") as f:
+        print(json.dumps([role,data,max_tokens]),file=f)
+    mode = (home/"mode").read_text()
+    if mode=="race":
+        raise LocalModelError("本地模型忙，本次让路")
+    if mode=="bad":
+        return "private malformed"
+    if mode=="changed":
+        (home.parent/"lab"/data["file"]).write_text("changed")
+    if mode=="quiet" or (mode=="veto" and "first" in data):
+        return "安静。"
+    if mode.startswith("raw:"):
+        return mode[4:]
+    if mode=="first_quiet" and "first" not in data:
+        assert '{"quiet":true}' in system
+        return '```json\\n{"quiet":true}\\n```'
+    n = int(data["code"].split(":")[0])
+    if mode=="wrong":
+        n = 999999
+    if mode=="bool":
+        n = True
+    return json.dumps(dict(line=n,issue=role+" 合成判断",check="用独立夹具对照"))
+'''
+
+
+class Scout(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.lab = self.base/"lab"
+        self.home = self.base/"models"
+        self.home.mkdir()
+        self.calls = self.home/"calls"
+        self.script = self.base/"tool dir/personal_scout.py"
+        self.script.parent.mkdir()
+        shutil.copyfile(Path(__file__).resolve().parents[1]/"src/codex_team_context/personal_scout.py",
+                        self.script)
+        self.script.with_name("local_models.py").write_text(FAKE)
+        self.primary = self.lab/"python/src/codex_team_context/personal_cycle.py"
+        self.primary.parent.mkdir(parents=True)
+        self.primary.write_text("raise Exception('not executable')\nvalue=1\n")
+        self.feedback = self.base/"feedback.md"
+
+    def scan(self, mode="ok", seq=1, status="candidate"):
+        (self.home/"mode").write_text(mode)
+        p = subprocess.run([sys.executable,"-IBS",self.script,self.lab,self.home,str(seq)],
+                           capture_output=True,cwd="/",env={"PATH":"/usr/bin:/bin"},timeout=8)
+        self.assertEqual((p.returncode,p.stderr),(0,b""))
+        self.assertEqual(len(p.stdout.splitlines()),1)
+        self.assertNotIn(b"private",p.stdout)
+        self.assertNotIn(bytes(self.base),p.stdout)
+        obj = json.loads(p.stdout)
+        self.assertEqual(obj["status"],status,obj)
+        if status!="candidate":
+            self.assertNotIn("issue",obj)
+        return obj
+
+    def prompts(self):
+        return [json.loads(line) for line in self.calls.read_text().splitlines()]
+
+    def test_rotation_and_roles(self):
+        self.primary.with_name("personal_daily.py").write_text("second")
+        self.primary.with_name("local_models.py").write_text("raise SystemExit(123)")
+        self.primary.with_name("personal_secret.py").write_text("private")
+        (self.lab/"settings.json").write_text("private")
+        tests = self.lab/"python/tests"
+        tests.mkdir()
+        (tests/"test_personal_cycle.py").write_text("test context")
+        a = self.scan()
+        b = self.scan(seq=2)
+        self.assertEqual(a["sha256"],hashlib.sha256(self.primary.read_bytes()).hexdigest())
+        self.assertNotEqual(a["file"],b["file"])
+        self.assertEqual(a["roles"],["ceo","liaison"])
+        self.assertEqual(b["roles"],a["roles"][::-1])
+        calls = self.prompts()
+        self.assertEqual(len(calls),4)
+        self.assertIn("test context",calls[0][1]["context"])
+        self.assertEqual(calls[1][1]["first"]["issue"],"ceo 合成判断")
+        self.assertEqual(a["issue"],"liaison 合成判断")
+        self.assertTrue(all(row[2]==768 for row in calls))
+        self.assertNotIn("private",self.calls.read_text())
+
+    def test_feedback_and_new_evidence(self):
+        self.feedback.write_text("旧内容"+"甲"*4500+"已处理")
+        a = self.scan()
+        history = self.prompts()[0][1]["feedback"]
+        self.assertEqual(history,self.feedback.read_text()[-2500:])
+        self.feedback.write_text("scout:"+a["sample"]+"\n")
+        self.assertEqual(self.scan(status="quiet")["reason"],"seen")
+        self.assertEqual(len(self.prompts()),2)
+        self.primary.write_text("new evidence")
+        self.assertNotEqual(self.scan()["sample"],a["sample"])
+
+    def test_json_quiet_and_independent_review(self):
+        for raw in ('{"quiet":true}', '```json\n{"quiet": true}\n```'):
+            self.scan("raw:"+raw,status="quiet")
+            self.assertIsNone(self.prompts()[-1][1]["first"])
+        self.assertEqual(self.scan("first_quiet")["issue"],"liaison 合成判断")
+        self.assertIsNone(self.prompts()[-1][1]["first"])
+        self.assertEqual(len(self.prompts()),6)
+
+    def test_invalid_quiet(self):
+        for raw in ('{"quiet":1}', '{"quiet":false}', '{"quiet":"true"}',
+                    '{"quiet":true,"issue":"其他"}', '{"quiet":true,"quiet":true}'):
+            for answer in (raw, "```json\n"+raw+"\n```"):
+                self.scan("raw:"+answer,status="unavailable")
+        self.assertEqual(len(self.prompts()),10)
+
+    def test_budget_and_windows(self):
+        self.primary.write_text("repeat = 1\n"*1600)
+        a,b = self.scan(),self.scan(seq=2)
+        self.assertNotEqual(a["sample"],b["sample"])
+        for _,data,_ in self.prompts():
+            self.assertLessEqual(len(data["code"]),6200)
+        self.primary.write_bytes(b"x"*131073)
+        self.scan(status="unavailable")
+        self.assertEqual(len(self.prompts()),4)
+
+    def test_quiet_busy_bad_and_changed(self):
+        self.scan("down",status="unavailable")
+        self.scan("busy",status="busy")
+        self.assertFalse(self.calls.exists())
+        self.scan("race",status="busy")
+        self.assertEqual(len(self.prompts()),1)
+        for mode in ("quiet","veto"):
+            self.scan(mode,status="quiet")
+        for mode in ("bad","wrong","bool"):
+            self.scan(mode,status="unavailable")
+        count = len(self.prompts())
+        self.assertEqual(self.scan("changed",status="unavailable")["reason"],"changed")
+        self.assertEqual(len(self.prompts()),count+1)
+
+    def test_reject_paths_and_seq(self):
+        for seq in (0,"1.2","-1","../2"):
+            self.scan(seq=seq,status="unavailable")
+        target = self.primary.rename(self.base/"other")
+        self.primary.symlink_to(target)
+        self.scan(status="unavailable")
+        self.primary.unlink()
+        os.link(target,self.primary)
+        self.scan(status="unavailable")
+        self.primary.unlink()
+        target.rename(self.primary)
+        self.feedback.symlink_to(self.primary)
+        self.scan(status="unavailable")
+        self.feedback.unlink()
+        path = self.primary.parent
+        path.rename(self.base/"outside")
+        path.symlink_to(self.base/"outside")
+        self.scan(status="unavailable")
+        self.assertFalse(self.calls.exists())
+
+
+if __name__=="__main__":
+    unittest.main()
