@@ -186,13 +186,26 @@ def validate(cfg):
     ids=cfg["threads"]
     require(set(ids)==set(ROLES) and len(set(ids.values()))==5)
     require(all(re.fullmatch(UUID,v) and int(v.replace("-",""),16) for v in ids.values()))
-    require(type(cfg["cloud"]) is bool and type(cfg["max_wakes"]) is int and 0<=cfg["max_wakes"]<=(12 if "day" in cfg else 3))
+    require(type(cfg["cloud"]) is bool)
+    day=cfg.get("day",{})
+    require(type(day) is dict)
+    intensive=day.get("intensive") is True
+    limit=cfg["max_wakes"]
+    if intensive:
+        require(limit is None)
+    else:
+        require(type(limit) is int and 0<=limit<=(12 if "day" in cfg else 3))
     if "day" in cfg:
-        day=cfg["day"]
-        require("liaison_message" in cfg and type(day) is dict and
-                set(day)=={"interval_seconds","fresh_every","liaison_first","ceo_review"})
-        require(type(day["interval_seconds"]) is int and 1200<=day["interval_seconds"]<=3600)
-        require(type(day["fresh_every"]) is int and day["fresh_every"]>0)
+        keys={"interval_seconds","fresh_every","liaison_first","ceo_review"}
+        if intensive:
+            keys.add("intensive")
+        require("liaison_message" in cfg and set(day)==keys)
+        interval,every=day["interval_seconds"],day["fresh_every"]
+        require(type(interval) is int and type(every) is int)
+        if intensive:
+            require(interval==300 and every==1)
+        else:
+            require(1200<=interval<=3600 and every>0)
     require(number(cfg["min_remaining"]) and 0<=cfg["min_remaining"]<=100)
     if cfg.get("min_balance") is not None:
         amount(cfg["min_balance"])
@@ -300,8 +313,10 @@ def pins(root):
 
 
 def scout(root,cfg,seq,seconds):
-    p=sp.run(["/usr/bin/python3","-IBS",str(root/"personal_scout.py"),cfg["lab"],
-              cfg["models"],str(seq)],stdin=sp.DEVNULL,capture_output=True,cwd="/",
+    args=["/usr/bin/python3","-IBS",str(root/"personal_scout.py"),cfg["lab"],cfg["models"],str(seq)]
+    if cfg.get("day",{}).get("intensive") is True:
+        args.append("--wide")
+    p=sp.run(args,stdin=sp.DEVNULL,capture_output=True,cwd="/",
              env={"PATH":"/usr/bin:/bin"},timeout=min(600,seconds))
     require(p.returncode==0 and len(p.stdout)<=CAP)
     obj=parse(p.stdout)
@@ -413,12 +428,12 @@ class Window:
         ack=parse(private(path))
         require(ack==dict(event=event.name,closed=True) and ack["closed"] is True,"not_closed")
 
-    def deliver(self,event,snapshot,payload_hash,review=False):
+    def deliver(self,event,snapshot,payload_hash,review=False,first="liaison"):
         cfg=self.cfg
         roles=ROLES[:3] if "liaison_message" in cfg else ("ceo",)
         messages={"ceo":cfg["message"],"liaison":cfg.get("liaison_message"),
                   "manager":cfg.get("manager_message")}
-        if review:
+        if review and first=="liaison":
             roles=("liaison","ceo","manager")
             messages.update(liaison=cfg["day"]["liaison_first"],ceo=cfg["day"]["ceo_review"])
         payload=event/("review.json" if review else "candidate.json")
@@ -489,9 +504,12 @@ class Window:
         day=cfg.get("day")
         interval=day["interval_seconds"] if day else 3600
         seen=set()
-        wakes=fresh=0
-        for seq in range(1,1+math.ceil(86400/interval)):
-            if cfg["cloud"] and wakes>=cfg["max_wakes"]:
+        intensive=cfg["max_wakes"] is None  # validated opt-in only
+        reviewer="liaison"
+        seq=wakes=fresh=0
+        while intensive or seq<math.ceil(86400/interval):
+            seq+=1
+            if not intensive and cfg["cloud"] and wakes>=cfg["max_wakes"]:
                 return "limit"
             while True:
                 self.guard()
@@ -503,8 +521,13 @@ class Window:
             self.guard()
             event=directory(self.root/"events")/("%02d"%seq)
             event.mkdir(mode=0o700)
-            save(event/"scan.json",dict(at=self.wall,turns=before["turns"],allow=before["allow"]))
-            result=scout(self.root,cfg,seq,self.guard())
+            scan=dict(at=self.wall,turns=before["turns"],allow=before["allow"])
+            if intensive:
+                scan["tick"]=self.tick
+            save(event/"scan.json",scan)
+            remaining=self.guard()
+            start_wall,start_tick=self.wall,self.tick
+            result=scout(self.root,cfg,seq,remaining)
             self.guard()
             record=observation(result,seq)
             route="none"
@@ -515,7 +538,11 @@ class Window:
                     fresh+=1
                     if fresh%day["fresh_every"]==0:
                         route="review"
-            save(event/"result.json",dict(record,at=self.wall,route=route))
+            first=reviewer if route=="review" else "ceo" if route=="candidate" else None
+            outcome=dict(record,at=self.wall,route=route)
+            if intensive:
+                outcome["first_role"]=first
+            save(event/"result.json",outcome)
             if route=="none":
                 save(event/"finished.json",dict(at=self.wall,status="no_send"))
             else:
@@ -532,15 +559,17 @@ class Window:
                     self.guard()
                     save(event/"finished.json",dict(at=self.wall,status="not_sent",reason=block))
                 else:
-                    self.deliver(event,after,digest(encode(payload)),review)
+                    self.deliver(event,after,digest(encode(payload)),review,first)
+                    if intensive and review:
+                        reviewer="ceo" if first=="liaison" else "liaison"
                     wakes+=1
-                    if wakes>=cfg["max_wakes"]:
+                    if not intensive and wakes>=cfg["max_wakes"]:
                         return "limit"
             self.guard()
-            due=self.wall+interval
-            self.pause(interval)
-            while self.wall<due:
-                self.pause(max(0.05,due-self.wall))
+            if not intensive:
+                start_wall,start_tick=self.wall,self.tick
+            while self.wall-start_wall<interval or self.tick-start_tick<interval:
+                self.pause(max(0.05,interval-(self.wall-start_wall),interval-(self.tick-start_tick)))
         return "limit"
 
 

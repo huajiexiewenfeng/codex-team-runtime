@@ -69,3 +69,24 @@ events/01 等按扫描编号计，可能跳号。有候选时生成 candidate.js
 - scan.json 和 result.json 的 at 为 UTC 纪元秒，后者保留采样状态、可用诊断和 route。自主检查仅生成 review.json，保留 quiet，可能附初看行号 lead_line。行号只供定位，角色须按授权重新核验原文与摘要。finished.json 表示本次收束，异常中断查 exit.json 和各跳意图，缺证据不重发。
 
 日间首跳前，若扫描后任一键鼠检查转忙、五人中出现已核实的活动轮，或最新正常完成轮发生变化，中继会放弃该事件。finished.json 记录 not_sent 和 hid_busy、active 或 turn_changed。仅在尚无意图且额度等检查仍通过时，等待完整配置间隔，再从头核验授权、额度、五方空闲和新样本。原样本不再投递，也不占首跳次数。限额不足、异常轮、宿主错误及任何已发或未知情况均不适用。未启用 day 时仍按原规则结束窗口。
+
+## 可选的日间增强档
+
+仅在已有明确授权时使用全新目录。保留原起止时刻、五人绑定、额度规则和五条固定消息。用以下字段替换普通日间配置的对应字段，其他组合不能解除件数限制。
+
+```json
+{
+  "max_wakes": null,
+  "day": {
+    "intensive": true,
+    "interval_seconds": 300,
+    "fresh_every": 1,
+    "liaison_first": "按授权核验 {event} 的 review.json，自主选择研究方向并留本人回执。",
+    "ceo_review": "核验 {event} 的自主研究与反例，写本人回执。"
+  }
+}
+```
+
+- 此档没有固定研究件数上限。仅此档采样末尾追加 --wide。扫描开始间隔按墙钟和含睡眠的连续时钟分别至少 300 秒。前一件完成已用满间隔时，直接重查授权、空闲和额度，不追补错过的次数。窗口仍最长 24 小时，任一截止、STOP 或时钟异常都停止。没有余额保证，不购买或重置额度。
+- 每份完整新鲜 quiet 走 review.json，首研从 Liaison 开始，实际接力收束后轮换。让路跳过的事件和 candidate 不消耗轮换。candidate 仍由 CEO 先看。CEO 首研按 message、liaison_message、manager_message，Liaison 首研按 liaison_first、ceo_review、manager_message。前两条原消息务必同时兼容 candidate.json 和 review.json，按 result.json 的 route 区分，勿假定存在候选。
+- scan.json 的 at、tick 记录起点秒数。result.json 的 first_role 为选定首研角色，无路线时为 null。是否投递另查意图、回执及终态。事件目录为 01、02 至 99，之后为 100、101 等，回执编号严格使用目录名。失联、未关闭或结果不明时不另开下一件，不重发。

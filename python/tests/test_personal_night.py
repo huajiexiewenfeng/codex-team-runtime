@@ -512,3 +512,150 @@ class Night(unittest.TestCase):
             self.start()
         self.assertEqual(len(self.scans),1)
         self.assertFalse(self.sent)
+
+    def boost(self):
+        self.cfg.update(day=dict(intensive=True,interval_seconds=300,fresh_every=1,
+                             liaison_first="inspect {event}",ceo_review="verify {event}"),
+                        max_wakes=None,end="2030-01-02T00:00:00Z")
+        self.file.write_text(json.dumps(self.cfg))
+        self.root=self.base/"intensive"
+        subprocess.run(self.cmd[:-1]+[self.root],cwd="/",capture_output=True,env=self.env,check=True)
+        self.g["scout"]=self.facts
+
+    def test_boost_opt_in(self):
+        self.boost()
+        validate=self.api["validate"]
+        for limit in (0,3,12,True):
+            with self.assertRaises(ValueError):
+                validate(dict(self.cfg,max_wakes=limit))
+        for key,value in (("interval_seconds",301),("interval_seconds",300.0),
+                          ("fresh_every",True),("fresh_every",2),("intensive",1),("intensive",False)):
+            with self.assertRaises(ValueError):
+                validate(dict(self.cfg,day=dict(self.cfg["day"],**{key:value})))
+        del self.cfg["day"]["intensive"]
+        with self.assertRaises(ValueError):
+            validate(self.cfg)
+
+    def test_boost_full_window(self):
+        self.boost()
+        self.g.update(scout=self.api["scout"],queue=self.real_queue)
+        previous={}
+        def observe(cfg,turns,seconds,follow=None):
+            result=self.sample(cfg,turns,seconds,follow)
+            if follow:
+                result["previous"]=previous[follow]
+            return result
+        self.g["sample"]=observe
+        def transport(argv,**opts):
+            if argv[0]=="/usr/bin/python3":
+                seq=len(self.scans)+1
+                self.assertEqual(argv,["/usr/bin/python3","-IBS",str(self.root/"personal_scout.py"),
+                                       self.cfg["lab"],self.cfg["models"],str(seq),"--wide"])
+                item=self.facts(None,None,seq,0)
+                if seq==2:
+                    item["status"]=item["diag"]["ceo"]="candidate"
+                elif seq==4:
+                    item["status"]="busy"
+                elif seq==5:
+                    item["sample"]="%064x"%1
+                elif seq==6:
+                    item["status"]="unavailable"
+                elif seq==7:
+                    item["diag"]["ceo"]="incomplete"
+                return subprocess.CompletedProcess(argv,0,json.dumps(item).encode(),b"")
+            seq=len(self.scans)
+            self.assertNotIn(seq,(4,5,6,7))
+            event=self.root/"events"/("%02d"%seq)
+            liaison=seq==1 or (seq>=8 and seq%2==0)
+            roles=("liaison","ceo","manager") if liaison else self.roles[:3]
+            texts=("inspect ","verify ","third ") if liaison else ("first ","second ","third ")
+            step=sum(n==seq for n,_ in self.sent)
+            role=roles[step]
+            self.assertEqual(argv,[self.g["CLI"],"queue","--thread",self.cfg["threads"][role],
+                                  "--message",texts[step]+str(event)])
+            self.assertTrue((event/(role+"-intent.json")).exists())
+            self.assertEqual(json.loads((event/"result.json").read_text())["first_role"],roles[0])
+            self.sent.append((seq,role))
+            previous[role]=self.ids[role]
+            self.ids[role]=role+event.name
+            if role=="manager":
+                self.api["save"](event/"closed.json",dict(event=event.name,closed=True))
+            else:
+                self.api["save"](event/(role+".json"),dict(event=event.name,next=seq<=3))
+            return subprocess.CompletedProcess(argv,0,b"",b"")
+        with patch("subprocess.run",side_effect=transport),patch("subprocess.Popen",side_effect=AssertionError):
+            with self.assertRaisesRegex(ValueError,"expired"):
+                self.start()
+        self.assertEqual(len(self.scans),288)
+        self.assertEqual(len(self.sent),288-4+6)
+        self.assertTrue(all(b-a==300 for a,b in zip(self.scans,self.scans[1:])))
+        for name in ("99","100","288"):
+            self.assertTrue((self.root/"events"/name/"finished.json").exists())
+
+    def test_boost_elapsed_and_skew(self):
+        self.boost()
+        ticks=[]
+        def scan(*args):
+            item=self.facts(*args)
+            ticks.append(self.tick)
+            if len(ticks)==3:
+                (self.root/"STOP").touch()
+            self.sleep(410 if len(ticks)==1 else 20)
+            item["status"]="busy"
+            return item
+        def nap(seconds):
+            self.wall+=seconds*.999
+            self.tick+=seconds
+        self.sleep=nap
+        self.g["scout"]=scan
+        with self.assertRaisesRegex(ValueError,"stopped"):
+            self.start()
+        for times in (ticks,self.scans):
+            self.assertTrue(409<times[1]-times[0]<=410)
+            self.assertTrue(300<=times[2]-times[1]<301)
+
+    def test_boost_unknown_no_retry(self):
+        self.boost()
+        def lost(cfg,role,*args):
+            self.sent.append(role)
+            raise TimeoutError()
+        self.g["queue"]=lost
+        with self.assertRaises(TimeoutError):
+            self.start()
+        with self.assertRaises(FileExistsError):
+            self.start()
+        self.assertEqual(self.sent,["liaison"])
+
+    def test_boost_deadlines(self):
+        self.boost()
+        for ahead in (-1,1):
+            window=self.api["Window"](self.root,self.cfg)
+            self.sleep(window.end-self.wall-max(ahead,0))
+            self.wall+=ahead
+            with self.assertRaisesRegex(ValueError,"expired"):
+                window.guard()
+            self.wall=self.api["utc"](self.cfg["start"])
+            self.tick=1000
+
+    def test_legacy_scout_arguments(self):
+        with patch("subprocess.run",return_value=subprocess.CompletedProcess([],0,b'{"status":"quiet"}',b"")) as run:
+            self.api["scout"](self.root,self.cfg,1,45)
+            self.assertEqual(run.call_args.args[0],["/usr/bin/python3","-IBS",
+                             str(self.root/"personal_scout.py"),self.cfg["lab"],self.cfg["models"],"1"])
+
+    def test_boost_yield_and_missing_receipt(self):
+        self.boost()
+        def hid():
+            return not (len(self.scans)==1 and self.wall-self.scans[0]<3)
+        def no_receipt(cfg,role,text,seconds):
+            self.sent.append(role)
+            return {"exitCode":0}
+        self.g.update(idle=hid,queue=no_receipt)
+        self.sleep(86400-1000)
+        with self.assertRaisesRegex(ValueError,"expired"):
+            self.start()
+        self.assertEqual(len(self.scans),2)
+        self.assertEqual(self.scans[1]-self.scans[0],300)
+        self.assertEqual(self.sent,["liaison"])
+        self.assertFalse(list((self.root/"events/01").glob("*-intent.json")))
+        self.assertTrue((self.root/"events/02/liaison-intent.json").exists())

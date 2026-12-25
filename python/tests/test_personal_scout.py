@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
@@ -78,9 +79,9 @@ class Scout(unittest.TestCase):
         self.primary.write_text("raise Exception('not executable')\nvalue=1\n")
         self.feedback = self.base/"feedback.md"
 
-    def scan(self, mode="ok", seq=1, status="candidate"):
+    def scan(self, mode="ok", seq=1, status="candidate", options=()):
         (self.home/"mode").write_text(mode)
-        p = subprocess.run([sys.executable,"-IBS",self.script,self.lab,self.home,str(seq)],
+        p = subprocess.run([sys.executable,"-IBS",self.script,self.lab,self.home,str(seq),*options],
                            capture_output=True,cwd="/",env={"PATH":"/usr/bin:/bin"},timeout=8)
         self.assertEqual((p.returncode,p.stderr),(0,b""))
         self.assertEqual(len(p.stdout.splitlines()),1)
@@ -95,6 +96,62 @@ class Scout(unittest.TestCase):
 
     def prompts(self):
         return [json.loads(line) for line in self.calls.read_text().splitlines()]
+
+    def test_wide_cli_and_replay(self):
+        self.primary.with_name("discovery.py").write_text("raise SystemExit(123)")
+        self.primary.with_name("discovery_secret.py").write_text("private")
+        self.assertEqual(self.scan(seq=2)["file"],str(self.primary.relative_to(self.lab)))
+        flags = ("--wide",)
+        obj = self.scan(seq=2,options=flags)
+        self.assertTrue(obj["file"].endswith("/discovery.py"))
+        sample = runpy.run_path(str(self.script))["sample"]
+        data, hashes, lines, token = sample(self.lab,2,wide=True)
+        self.assertEqual((token,hashes),(obj["sample"],obj["evidence"]))
+        self.assertIn(obj["line"],lines)
+        self.assertEqual(sample(self.lab,4,wide=True)[3],token)
+        self.feedback.write_text("scout:"+token)
+        self.assertEqual(self.scan(seq=4,status="quiet",options=flags)["reason"],"seen")
+        for opts in (("--other",),flags*2):
+            self.scan(status="unavailable",options=opts)
+        self.assertEqual(len(self.prompts()),4)
+        self.assertNotIn("private",self.calls.read_text())
+        self.scan("changed",options=flags,status="unavailable")
+        self.assertEqual(len(self.prompts()),5)
+
+    def test_wide_evidence(self):
+        sample = runpy.run_path(str(self.script))["sample"]
+        self.primary.write_text("x=0\n"*2000)
+        initial, hashes, lines, token = sample(self.lab,1,wide=True)
+        self.assertNotIn(1,lines)
+        self.primary.write_text("x=1\n"+"x=0\n"*1999)
+        updated = sample(self.lab,1,wide=True)
+        self.assertNotEqual(updated[1],hashes)
+        self.assertEqual(updated[3],token)
+        tests = self.lab/"python/tests"
+        tests.mkdir()
+        ref = tests/"test_personal_cycle.py"
+        ref.write_text("assert x == 1")
+        changed = sample(self.lab,1,wide=True)
+        self.assertNotEqual(changed[3],token)
+        ref.write_text("assert x == 2")
+        self.assertNotEqual(sample(self.lab,1,wide=True)[3],changed[3])
+        self.scan("outside",options=("--wide",),status="unavailable")
+        ref.write_bytes(b"x"*131073)
+        self.scan(options=("--wide",),status="unavailable")
+        ref.unlink()
+        ref.symlink_to(self.primary)
+        self.scan(options=("--wide",),status="unavailable")
+        self.assertEqual(len(self.prompts()),1)
+
+    def test_original_fingerprint(self):
+        sample = runpy.run_path(str(self.script))["sample"]
+        self.primary.write_text(("x"*4000+"\n")*3)
+        key = str(self.primary.relative_to(self.lab))
+        hashes = {key:hashlib.sha256(self.primary.read_bytes()).hexdigest()}
+        for seq,n in enumerate((2,3,1,2),1):
+            data = dict(file=key,code=f"{n}: "+"x"*4000)
+            expected = hashlib.sha256(json.dumps([data,hashes],sort_keys=True).encode()).hexdigest()
+            self.assertEqual(sample(self.lab,seq)[3],expected)
 
     def test_rotation_and_roles(self):
         self.primary.with_name("personal_daily.py").write_text("second")
