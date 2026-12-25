@@ -16,6 +16,7 @@ HEADER = b"#!/usr/bin/python3 -IBS\n"
 COMPATIBLE_CYCLES = frozenset({
     "62277f66deaea2b0f4b99de02eaa908b64bb5ca4bd1ee4b292293515cd4e462c",
     "aa2ccc4125527bf0b9a5ea3fff587cc04644f5c93de46b8d2951f506eda8eca5",
+    "e133fef4cfb1c2e179456b31417381633e233e5dd68d2dc7b884adf394eaa647",
 })
 
 

@@ -9,6 +9,7 @@ import re
 import stat
 import sys
 import time
+from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 ROLES = ("ceo", "liaison")
@@ -50,10 +51,22 @@ def valid_text(text):
 
 
 @contextmanager
-def ledger(root):
+def ledger(root, *, writeback=False):
     fd = os.open(root, os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX|fcntl.LOCK_NB)
+        # Only retry acquisition. Never replay a read, mutation or save.
+        deadline = monotonic()+0.25 if writeback else None
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX|fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                remaining = deadline-monotonic() if deadline is not None else 0
+                if remaining <= 0:
+                    raise
+                sleep(min(0.01, remaining))
+                if monotonic() >= deadline:
+                    raise
         path = root/"state.json"
         raw = storage.read(path, MAX_STATE)
         state = json.loads(raw, object_pairs_hook=unique)
@@ -141,7 +154,7 @@ def once(root, models, foreground):
         outcome = "saved"
     except Exception as exc:
         outcome = "busy" if exc.args==("本地模型忙，本次让路",) else "unavailable"
-    with ledger(root) as state:
+    with ledger(root, writeback=True) as state:
         item = state["items"][key]
         if item.get("pending")!=token:
             return dict(status="discarded")

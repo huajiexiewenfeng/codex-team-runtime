@@ -14,6 +14,7 @@ else:
 
 
 BASE = "aa2ccc4125527bf0b9a5ea3fff587cc04644f5c93de46b8d2951f506eda8eca5"
+PREVIOUS = "e133fef4cfb1c2e179456b31417381633e233e5dd68d2dc7b884adf394eaa647"
 FIRST = "62277f66deaea2b0f4b99de02eaa908b64bb5ca4bd1ee4b292293515cd4e462c"
 HEADER = b"#!/usr/bin/python3 -IBS\n"
 
@@ -28,7 +29,7 @@ class Upgrade(unittest.TestCase):
 
     def test_exact_versions_and_clean_install(self):
         api = runpy.run_path(str(self.f.install[2]))
-        self.assertEqual(api["COMPATIBLE_CYCLES"], {FIRST, BASE})
+        self.assertEqual(api["COMPATIBLE_CYCLES"], {FIRST, BASE, PREVIOUS})
         self.f.apply()
         self.f.call(fixture.PAGE,cmd="wiki")
         self.f.call(fixture.OFFER)
@@ -62,7 +63,7 @@ class Upgrade(unittest.TestCase):
         src = base/fixture.LIB/"personal_cycle.py"
         current = src.read_bytes()
         prior = Path(os.environ["EXPLORE_BASE_CYCLE"]).read_bytes()
-        self.assertEqual(hashlib.sha256(prior).hexdigest(),BASE)
+        self.assertIn(hashlib.sha256(prior).hexdigest(),(BASE, PREVIOUS))
         self.assertNotEqual(prior,current)
         f.apply(rollback=True)
         f.hub.rename(base/"clean")
@@ -96,6 +97,7 @@ class Upgrade(unittest.TestCase):
         self.assertEqual(self.adapter.read_bytes(),old_adapter)
         self.exe.write_bytes(HEADER+prior+b" ")
         self.reject()
+        self.assertEqual(state.read_bytes(),ledger)
         self.exe.write_bytes(HEADER+prior)
         f.apply(rollback=True)
         self.exe.write_bytes(HEADER+prior+b" ")

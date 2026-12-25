@@ -316,3 +316,107 @@ def chat(root,role,system,prompt,max_tokens):
                 self.assertIs(result["send"],op=="claim" and send)
             self.assertEqual(len(state["tickets"]),int(send))
         self.assertEqual((targets,controls),(24,711))
+
+    def writeback_case(self, role, outcome, hold, change=None, fault=None):
+        import fcntl
+        from concurrent.futures import ThreadPoolExecutor
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        api = runpy.run_path(str(self.home/"cycle"))
+        path = self.home/"state.json"
+        initial = dict(self.offer, role=role, results=[], at=1)
+        if change=="expire":
+            initial["deadline"]=200
+        path.write_text(json.dumps(dict(items={"demo":initial},tickets={})))
+        calls = []
+        def read(p,limit):
+            if fault=="read" and calls:
+                raise BlockingIOError()
+            return p.read_text()
+        def save(p,state):
+            if fault=="save" and calls:
+                raise BlockingIOError()
+            p.write_text(json.dumps(state))
+        storage = SimpleNamespace(read=Mock(side_effect=read),save=Mock(side_effect=save))
+        clock = SimpleNamespace(time=lambda:100)
+        def release(fd):
+            try:
+                time.sleep(hold)
+                if change:
+                    state=json.loads(path.read_text())
+                    if change=="withdraw":
+                        state["items"]["demo"]={"withdrawn":True}
+                    elif change=="expire":
+                        clock.time=lambda:200
+                    else:
+                        state["items"]["demo"]["pending"]="replacement"
+                    path.write_text(json.dumps(state))
+            finally:
+                os.close(fd)
+        def chat(_,reader,*args,**kwargs):
+            calls.append(reader)
+            if hold:
+                fd=os.open(self.home,os.O_RDONLY|os.O_DIRECTORY)
+                fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                futures.append(pool.submit(release,fd))
+            if outcome=="busy":
+                raise ValueError("本地模型忙，本次让路")
+            if outcome=="unavailable":
+                raise ValueError()
+            return "安静" if outcome=="quiet" else "有效答复"
+        local=SimpleNamespace(chat=chat,health=lambda _: {r:dict(busy=False) for r in api["ROLES"]})
+        api["once"].__globals__.update(local=local,storage=storage,time=clock)
+        futures=[]
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            try:
+                status=api["once"](self.home,None,True)["status"]
+            except BlockingIOError:
+                status="locked"
+            for future in futures:
+                future.result()
+        self.assertEqual(calls,[role])
+        self.assertEqual(storage.read.call_count,1 if status=="locked" and not fault else 2)
+        self.assertEqual(storage.save.call_count,1 if status in ("discarded","locked") and fault!="save" else 2)
+        state=json.loads(path.read_text())
+        self.assertEqual(state["tickets"],{})
+        return status,state["items"]["demo"]
+
+    def test_writeback_contention(self):
+        for role in ("ceo","liaison"):
+            for outcome in ("saved","quiet","busy","unavailable"):
+                with self.subTest(role=role,outcome=outcome):
+                    control=self.writeback_case(role,outcome,0)
+                    self.assertEqual(control[0],outcome)
+                    self.assertNotIn("pending",control[1])
+                    if outcome in ("busy","unavailable"):
+                        self.assertEqual(control[1]["retry"],400 if outcome=="busy" else 1900)
+                    status,item=self.writeback_case(role,outcome,.095)
+                    self.assertEqual(status,control[0])
+                    self.assertEqual(item,control[1])
+
+    def test_writeback_limits(self):
+        for hold,fault in ((.4,None),(0,"read"),(0,"save")):
+            status,item=self.writeback_case("ceo","saved",hold,fault=fault)
+            self.assertEqual(status,"locked")
+            self.assertTrue(item["pending"])
+            self.assertEqual(item["results"],[])
+            self.assertEqual(self.step(),"idle")
+        for change in ("withdraw","replace","expire"):
+            status,item=self.writeback_case("liaison","saved",.08,change)
+            self.assertEqual(status,"expired" if change=="expire" else "discarded")
+            self.assertFalse(item.get("results"))
+            self.assertEqual(item.get("pending"),"replacement" if change=="replace" else None)
+
+    def test_initial_lock_does_not_wait(self):
+        import fcntl
+        from unittest.mock import patch
+        api=runpy.run_path(str(self.home/"cycle"))
+        fd=os.open(self.home,os.O_RDONLY|os.O_DIRECTORY)
+        try:
+            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with patch.object(fcntl,"flock",wraps=fcntl.flock) as lock:
+                with self.assertRaises(BlockingIOError):
+                    api["once"](self.home,None,True)
+                self.assertEqual(lock.call_count,1)
+        finally:
+            os.close(fd)
