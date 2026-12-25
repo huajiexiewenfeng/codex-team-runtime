@@ -13,6 +13,7 @@ SOURCE = Path(__file__).resolve().parents[1]
 LIB = SOURCE/"python/src/codex_team_context"
 HEADER = b"#!/usr/bin/python3 -IBS\n"
 OLD_DAILY = "cc348d730b4a3d7b106509a5d6890783b81b093e06a4c646dbc81eed61da3b10"
+PRE_VIDEO_COVERAGE = "4473eea68ccc61f8cc4e0fcd7d28dc461c1ddf858e170541cdd01d0f7928358c"
 OLD_SKILL = "2e5f711ae5b6482d4f8da711753603f34820bead19a8aba4c44294c51b7313e8"
 WATCH = "9fed25f0536da3cdf4da83606a08335b155ad4844c5d16d7600e3e67cdec91cc"
 
@@ -80,7 +81,7 @@ def connect(org,watch,pin):
     updated = (SOURCE/"skills/ceo-session/SKILL.md").read_bytes()
     compile(new,"daily","exec")
     if (original,guide)!=(new,updated):
-        check(original.startswith(HEADER) and digest(original[len(HEADER):])==OLD_DAILY
+        check(original.startswith(HEADER) and digest(original[len(HEADER):]) in (OLD_DAILY,PRE_VIDEO_COVERAGE)
               and digest(guide)==OLD_SKILL)
         backup = org/"before-video"
         backup.mkdir(mode=0o700)

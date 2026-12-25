@@ -13,7 +13,14 @@ from datetime import datetime, timezone
 
 WRITE = {("founder","decision"): "ceo", ("ceo","research"): "ceo",
          ("team","research"): "liaison", ("team","fact"): "manager"}
-READ = {"ceo": ("founder","ceo","team"), "liaison": ("team",), "manager": ("team",)}
+READ = {"ceo": ("founder","ceo","team","shared"), "liaison": ("team","shared"),
+        "manager": ("team","shared")}
+
+
+def can_write(actor, scope, kind):
+    if scope == "shared":
+        return actor in READ and kind in ("method", "research")
+    return actor in READ and WRITE.get((scope, kind)) == actor
 
 
 class Denied(ValueError):
@@ -102,7 +109,7 @@ def load_page(path,scope):
             body = content.split("\n\n    ",2)[2].rsplit("\n\n    ",2)[0]
             row["body"] = body.replace("\n    ","\n")
         require(row["scope"] == scope and identifier(row["id"]) == path.stem
-                and WRITE[scope,row["kind"]] == row["author"],"damaged")
+                and can_write(row["author"],scope,row["kind"]),"damaged")
         rows.append(row)
     rows.reverse()
     require(rows and render(rows)==raw and all(r["revision"]==i and r["author"]==rows[0]["author"]
@@ -184,8 +191,7 @@ def values(values, limit):
     return list(dict.fromkeys(text(v,limit) for v in values))
 
 
-def operate(folder,actor,scope,req):
-    op = req["op"]
+def snapshot(folder,scope):
     tomb = folder/".withdrawn.json"
     blocked = {}
     if os.path.lexists(tomb):
@@ -194,6 +200,13 @@ def operate(folder,actor,scope,req):
         require(type(blocked) is dict,"damaged")
     pages = {p.stem:load_page(p,scope) for p in sorted(folder.glob("*.md"))}
     scrub(folder,pages,blocked)
+    return pages, blocked
+
+
+def operate(folder,actor,scope,req):
+    op = req["op"]
+    tomb = folder/".withdrawn.json"
+    pages, blocked = snapshot(folder,scope)
     if op in ("find","rebuild"):
         return search(folder,pages,text(req["q"],512) if op=="find" else "")
     if op=="withdraw":
@@ -219,7 +232,7 @@ def operate(folder,actor,scope,req):
             return dict(items=[dict(public(r), latest=i==len(rows)) for i,r in enumerate(rows,1)])
         return public(rows[-1])
     fields(req,"op scope id expected title aliases body kind sources")
-    require(op=="put" and WRITE.get((scope,req["kind"]))==actor,"denied")
+    require(op=="put" and can_write(actor,scope,req["kind"]),"denied")
     require(not rows or rows[-1]["author"]==actor,"owner")
     expected = req["expected"]
     require(type(expected) is int and expected>=0)

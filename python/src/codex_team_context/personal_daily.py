@@ -260,6 +260,60 @@ def pending(learn,wanted,owned):
             continue
 
 
+def first_read(learn,name,rows,gen,digest):
+    """Classify only attested first steps. Recovery and held rows are ambiguous."""
+    row = rows.get(name)
+    if (type(row) is not dict or set(row)!={"sha","generation","step","done","due"}
+            or row["sha"]!=digest or row["generation"]!=gen
+            or type(row["step"]) is not int or not 1<=row["step"]<=3
+            or type(row["done"]) is not bool or type(row["due"]) is not int or row["due"]<=0):
+        return "unknown"
+    note = learn/"notes"/(name+".json")
+    try:
+        note.lstat()
+    except FileNotFoundError:
+        return "first_quiet" if row["step"]==1 and row["done"] else "unknown"
+    try:
+        r = loads(read(note,65536))
+        check(r["id"]==name and r["source_sha256"]==digest and r["generation"]==gen)
+        check(type(r["step"]) is int and 1<=r["step"]<=row["step"])
+        check(type(r["text"]) is str and re.search("[一-鿿]",r["text"]))
+        stamp(r["at"])
+        check(row["step"]>1 or not row["done"])
+        return "candidate"
+    except Exception:
+        return "unknown"
+
+
+def learning_coverage(learn,pages,wanted,owned):
+    # Reacquire the learner lock without waiting. Never infer delivery from wanted alone.
+    fd = os.open(learn,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_SH|fcntl.LOCK_NB)
+        counts = {k:dict(total=0,first_quiet=0,candidate=0,unknown=0)
+                  for k in ("full","excerpt")}
+        try:
+            rows = loads(read(learn/"state.json",4194304))["items"]
+            check(type(rows) is dict)
+        except Exception:
+            rows = {}
+        for _,_,info,body,_ in pages:
+            name = managed_id(info["scope"],info["id"])
+            path = learn/"inbox"/(name+".md")
+            gen = generation(path)
+            raw = read(path,16000)
+            digest = sha(raw)
+            check(raw==wanted[name] and owned[name]==dict(sha=digest,generation=gen))
+            _,separator,part = raw.partition(b"\n\n")
+            check(separator and body.encode().startswith(part))
+            group = counts["full" if part==body.encode() else "excerpt"]
+            group["total"] += 1
+            group[first_read(learn,name,rows,gen,digest)] += 1
+        return counts
+    finally:
+        os.close(fd)
+
+
 def query(root,cfg,learn,req):
     from codex_team_context import personal_wiki as wiki
     check(set(req)<={"op","q","limit"})
@@ -302,13 +356,20 @@ def query(root,cfg,learn,req):
         if sync:
             result["sync"] = "failed"
         result["learning_unavailable"] = True
+    if sync:
+        result["learning_coverage"] = None
+        if result["sync"]=="synced":
+            try:
+                result["learning_coverage"] = learning_coverage(learn,pages,wanted,owned)
+            except Exception:
+                pass  # Optional evidence must never suppress the authorized brief.
     for priority,t,info,body,aliases in pages+extra:
         words = folded("\n".join([info.get("title",""),info.get("id",""),body]+aliases))
         if not all(term in words for term in terms):
             continue
         pos = max(0,max((folded(body).find(term) for term in terms),default=0)-60)
         info["snippet"] = body[pos:pos+320]
-        info["partial"] = len(body)>320
+        info["partial"] = info["snippet"]!=body
         if "refs" in info:
             info["refs"] = [x[:100] for x in info["refs"]]
         hits.append((priority,-t,info))

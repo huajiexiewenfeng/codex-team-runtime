@@ -15,6 +15,8 @@ printf '%s\n' '{"op":"status"}' | "$ORG/bin/wiki"
 
 ## 按需取用
 
+确有共享课题且私有 `bin/explore` 和本人附页都已安装时，CEO 可选读[自己的研究指引](../ceo-session/explore.md)，Liaison 可选读[自己的复查指引](../liaison-session/explore.md)。若另有 `bin/improve`，两者可按需向它逐次传入 JSON。核对现行页后可提议 `{"op":"propose","id":"trial","expected":0,"source":{"scope":"shared","id":"contrast","revision":1},"basis":"同批记录","hypothesis":"换序减少遗漏","risk":"可能增加误报"}`。Manager 完成试用测量后，用 `{"op":"get","id":"trial"}` 核对基线、实测和副作用，再按返回的 version 填 expected，例如 `{"op":"review","id":"trial","expected":3,"choice":"retry","reason":"样本不足"}`。可建议 keep、retry、withdraw 或 stop，由 Manager 决定。
+
 以下每行是独立示例。先按主题、别名查找，读当前页，必要时查历史或重建可见索引。空结果与读取失败分开说明，不用旧稿代替更正。
 
 ```json
@@ -24,7 +26,20 @@ printf '%s\n' '{"op":"status"}' | "$ORG/bin/wiki"
 {"op":"rebuild"}
 ```
 
-CEO 可读三个域，写 founder/decision、ceo/research。Liaison 和 Manager 仅读 team，分别写 team/research 和 team/fact。Manager 沿用原正式流程，仅记录核实的事实。team 对 CEO 开放，只存获准共享的内容。
+CEO 可读四域，个人域只由 CEO 经原授权写 founder/decision、ceo/research。Liaison 和 Manager 只读 team、shared，在 team 分别写 research、fact。Manager 沿用原正式流程，仅记录核实的事实。team 和 shared 只存三方均获准使用的材料，不复制私人内容。
+
+三角色均可通过同一 bin/wiki 写 shared 的 research 或 method。页由原作者修订，给出可复核的来源，不能将待核反思直接当作结论。
+
+```json
+{"op":"put","scope":"shared","kind":"method","id":"contrast","title":"对照方法","aliases":["对照"],"body":"用同一批样本复测。","sources":["example:review-1"],"expected":0}
+```
+
+部署补充入口后，仅对 team 和 shared 用 `"$ORG/bin/knowledge"` 传入以下独立 JSON。先用 wiki get 核对两页及其依据。起点作者可显式 link，任一端可查 links，起点作者用同一对版本 unlink。联结只是导航，不能替代来源。任一页修订或失去依据后旧联结失效，重新核实再联结。撤回按域独立处理，同一来源若分别进入两域，须分别由各域原始引用人撤回。
+
+```json
+{"op":"link","scope":"shared","id":"contrast","revision":1,"target":{"scope":"team","id":"check","revision":1}}
+{"op":"links","scope":"team","id":"check"}
+```
 
 ## 保留有用变化
 
