@@ -28,6 +28,13 @@ def chat(home, role, system, prompt, *, max_tokens):
     with (home/"calls").open("a") as f:
         print(json.dumps([role,data,max_tokens]),file=f)
     mode = (home/"mode").read_text()
+    if "first" in data:
+        if mode=="second_down":
+            raise LocalModelError("private failure")
+        if mode=="second_bad":
+            return '{"line":false}'
+        if mode=="second_busy":
+            mode="race"
     if mode=="race":
         raise LocalModelError("本地模型忙，本次让路")
     if mode=="bad":
@@ -46,6 +53,8 @@ def chat(home, role, system, prompt, *, max_tokens):
         n = 999999
     if mode=="bool":
         n = True
+    if mode=="outside":
+        n = 1
     return json.dumps(dict(line=n,issue=role+" 合成判断",check="用独立夹具对照"))
 '''
 
@@ -78,6 +87,7 @@ class Scout(unittest.TestCase):
         self.assertNotIn(b"private",p.stdout)
         self.assertNotIn(bytes(self.base),p.stdout)
         obj = json.loads(p.stdout)
+        self.assertEqual(set(obj["diag"]),{"stage","ceo","liaison"})
         self.assertEqual(obj["status"],status,obj)
         if status!="candidate":
             self.assertNotIn("issue",obj)
@@ -114,7 +124,9 @@ class Scout(unittest.TestCase):
         history = self.prompts()[0][1]["feedback"]
         self.assertEqual(history,self.feedback.read_text()[-2500:])
         self.feedback.write_text("scout:"+a["sample"]+"\n")
-        self.assertEqual(self.scan(status="quiet")["reason"],"seen")
+        seen = self.scan(status="quiet")
+        self.assertEqual(seen["reason"],"seen")
+        self.assertEqual(seen["diag"],dict(stage="seen",ceo="skipped",liaison="skipped"))
         self.assertEqual(len(self.prompts()),2)
         self.primary.write_text("new evidence")
         self.assertNotEqual(self.scan()["sample"],a["sample"])
@@ -143,6 +155,39 @@ class Scout(unittest.TestCase):
         self.primary.write_bytes(b"x"*131073)
         self.scan(status="unavailable")
         self.assertEqual(len(self.prompts()),4)
+
+    def test_disagreement_and_stages(self):
+        q = self.scan("veto",seq=2,status="quiet")
+        self.assertEqual(q["diag"],dict(stage="complete",liaison="candidate",ceo="quiet"))
+        self.assertEqual(q["lead_line"],1)
+        self.assertNotIn("合成判断",str(q))
+        for mode,status,stage,outcome in (
+                ("second_bad","unavailable","parse","invalid"),
+                ("second_down","unavailable","chat","incomplete"),
+                ("second_busy","busy","chat","busy")):
+            obj = self.scan(mode,seq=2,status=status)
+            self.assertEqual(obj["diag"],dict(stage=stage,liaison="candidate",ceo=outcome))
+            for key in ("seq","file","sha256","sample"):
+                self.assertEqual(obj[key],q[key])
+            self.assertNotIn("合成判断",str(obj))
+        self.assertEqual(len(self.prompts()),8)
+        self.assertEqual(self.scan("first_quiet")["diag"],
+                         dict(stage="complete",ceo="quiet",liaison="candidate"))
+        self.assertEqual(self.scan("bad",status="unavailable")["diag"],
+                         dict(stage="parse",ceo="invalid",liaison="skipped"))
+        self.assertEqual(self.scan("busy",status="busy")["diag"],
+                         dict(stage="health",ceo="skipped",liaison="busy"))
+        self.assertEqual(self.scan("changed",status="unavailable")["diag"]["stage"],"changed")
+
+    def test_guard_is_context_only(self):
+        self.primary.write_text("def main():\n    require(allowed)\n    work()\n"+
+                                "# comment\n"*420+"def work():\n    return 1\n"+"# comment\n"*380)
+        self.scan("outside",status="unavailable")
+        data = self.prompts()[0][1]
+        self.assertIn("1: def main()",data["guards"])
+        self.assertIn("require(allowed)",data["guards"])
+        self.assertLessEqual(len(data["guards"]),1800)
+        self.assertNotIn("def main()",data["code"])
 
     def test_quiet_busy_bad_and_changed(self):
         self.scan("down",status="unavailable")

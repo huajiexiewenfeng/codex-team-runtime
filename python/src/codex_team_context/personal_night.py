@@ -180,21 +180,28 @@ def amount(value):
 
 
 def validate(cfg):
-    require(set(cfg)-{"min_balance","liaison_message","manager_message"}=={"start","end","lab","models","threads","cloud",
+    require(set(cfg)-{"day","min_balance","liaison_message","manager_message"}=={"start","end","lab","models","threads","cloud",
                                        "min_remaining","max_wakes","message"})
     require(0<utc(cfg["end"])-utc(cfg["start"])<=86400)
     ids=cfg["threads"]
     require(set(ids)==set(ROLES) and len(set(ids.values()))==5)
     require(all(re.fullmatch(UUID,v) and int(v.replace("-",""),16) for v in ids.values()))
-    require(type(cfg["cloud"]) is bool and type(cfg["max_wakes"]) is int and 0<=cfg["max_wakes"]<=3)
+    require(type(cfg["cloud"]) is bool and type(cfg["max_wakes"]) is int and 0<=cfg["max_wakes"]<=(12 if "day" in cfg else 3))
+    if "day" in cfg:
+        day=cfg["day"]
+        require("liaison_message" in cfg and type(day) is dict and
+                set(day)=={"interval_seconds","fresh_every","liaison_first","ceo_review"})
+        require(type(day["interval_seconds"]) is int and 1200<=day["interval_seconds"]<=3600)
+        require(type(day["fresh_every"]) is int and day["fresh_every"]>0)
     require(number(cfg["min_remaining"]) and 0<=cfg["min_remaining"]<=100)
     if cfg.get("min_balance") is not None:
         amount(cfg["min_balance"])
     require(("liaison_message" in cfg)==("manager_message" in cfg))
-    for name in ("message","liaison_message","manager_message"):
-        if name in cfg:
-            msg=cfg[name]
-            require(type(msg) is str and msg.count("{event}")==1 and "\0" not in msg and len(msg.encode())<=16000)
+    messages=[cfg[k] for k in ("message","liaison_message","manager_message") if k in cfg]
+    if "day" in cfg:
+        messages.extend([day["liaison_first"],day["ceo_review"]])
+    for msg in messages:
+        require(type(msg) is str and msg.count("{event}")==1 and "\0" not in msg and len(msg.encode())<=16000)
     lab=Path(cfg["lab"])
     require(lab.is_absolute() and lab.resolve(strict=True)==lab and lab.is_dir())
     models=directory(Path(cfg["models"]))
@@ -248,12 +255,19 @@ def sample(cfg,turns,seconds,follow=None):
                         number(a) and number(b) and 0<a<=b<=time.time() and
                         type(row["id"]) is str and row["id"]):
                     result["idle"]=False
-                    break
+                    if "day" not in cfg or follow:
+                        break
+                    # Only a verified active turn may yield. Check the other roles too.
+                    result["active"]=(result.get("active",True) and row["status"]=="inProgress"
+                                      and row["error"] is None and number(a) and 0<a<=time.time()
+                                      and row["completedAt"] is None and type(row.get("id")) is str and bool(row["id"]))
+                    continue
                 ids[role]=digest(row["id"].encode())
                 if role==follow:
                     result.update(started=a,previous=digest(data[1]["id"].encode()) if len(data)==2 else None)
             else:
-                result.update(idle=True,turns=ids)
+                if len(ids)==len(ROLES):
+                    result.update(idle=True,turns=ids)
         p.stdin.close()
         require(p.wait(timeout=left(deadline))==0)
         return result
@@ -302,6 +316,40 @@ def queue(cfg,role,message,seconds):
     return dict(exitCode=p.returncode,stdout_sha256=digest(p.stdout),stderr_sha256=digest(p.stderr))
 
 
+def observation(result,seq):
+    """Only the pinned scout supplies sample identities. Never log arbitrary diagnostics."""
+    out=dict(status=result["status"],seq=seq)
+    diag=result.get("diag")
+    states=("skipped","busy","incomplete","invalid","quiet","candidate")
+    stages=("input","sample","feedback","seen","health","chat","parse","verify","changed","complete")
+    if (type(diag) is dict and diag.get("stage") in stages and
+            all(diag.get(r) in states for r in ROLES[:2])):
+        out["diag"]={k:diag[k] for k in ("stage","ceo","liaison")}
+    line=result.get("lead_line")
+    if result["status"]=="quiet" and type(line) is int and line>0:
+        out["lead_line"]=line
+    if result.get("reason") in ("seen","changed"):
+        out["reason"]=result["reason"]
+    if (type(result.get("seq")) is int and result["seq"]==seq and
+            all(type(result.get(k)) is str and re.fullmatch("[0-9a-f]{64}",result[k])
+                for k in ("sample","sha256")) and type(result.get("file")) is str and
+            re.fullmatch(r"python/src/codex_team_context/[a-z_]+\.py",result["file"])):
+        out.update({k:result[k] for k in ("sample","sha256","file")})
+    return out
+
+
+def eligible(result,record,seen):
+    token=result.get("sample")
+    if type(token) is not str or token in seen:
+        return False
+    seen.add(token)
+    diag=record.get("diag",{})
+    first,last=ROLES[:2] if record["seq"]%2 else ("liaison","ceo")
+    return ("sample" in record and "reason" not in result and
+            record["status"] in ("quiet","candidate") and diag.get("stage")=="complete"
+            and diag[first] in ("quiet","candidate") and diag[last]==record["status"])
+
+
 class Window:
     def __init__(self,root,cfg):
         self.root,self.cfg=root,cfg
@@ -323,6 +371,8 @@ class Window:
         return self.end-max(wall,self.base+tick)
 
     def guard(self):
+        if "day" in self.cfg:
+            require(os.environ.get("CODEX_THREAD_ID")==self.cfg["threads"]["manager"],"identity")
         require(self.seal==parse(private(self.root/"pins.json"))==pins(self.root),"drift")
         return self.check()
 
@@ -337,6 +387,24 @@ class Window:
         self.guard()
         return result
 
+    def first_gate(self,before):
+        if not self.cfg["cloud"] or not before["allow"]:
+            return "local_only",None
+        day="day" in self.cfg
+        free=idle()
+        if not free and not day:
+            return "local_only",None
+        after=self.observe()
+        if not after["allow"]:
+            return "not_sent",None
+        if not after["idle"]:
+            return ("active" if day and after.get("active") is True else "not_sent"),None
+        if after["turns"]!=before["turns"]:
+            return ("turn_changed" if day else "not_sent"),None
+        if not free or not idle():
+            return ("hid_busy" if day else "not_sent"),None
+        return None,after
+
     def wait_closed(self,event):
         path=event/"closed.json"
         while not os.path.lexists(path):
@@ -345,24 +413,30 @@ class Window:
         ack=parse(private(path))
         require(ack==dict(event=event.name,closed=True) and ack["closed"] is True,"not_closed")
 
-    def deliver(self,event,snapshot,candidate_hash):
+    def deliver(self,event,snapshot,payload_hash,review=False):
         cfg=self.cfg
         roles=ROLES[:3] if "liaison_message" in cfg else ("ceo",)
+        messages={"ceo":cfg["message"],"liaison":cfg.get("liaison_message"),
+                  "manager":cfg.get("manager_message")}
+        if review:
+            roles=("liaison","ceo","manager")
+            messages.update(liaison=cfg["day"]["liaison_first"],ceo=cfg["day"]["ceo_review"])
+        payload=event/("review.json" if review else "candidate.json")
         proofs={}
         for role in roles:
-            text=cfg["message" if role=="ceo" else role+"_message"].replace("{event}",str(event))
+            text=messages[role].replace("{event}",str(event))
             directory(event)
             require(snapshot["idle"] and snapshot["allow"] and cfg["cloud"],"blocked")
             require(not os.path.lexists(event/"closed.json") and
                     not os.path.lexists(event/(role+".json")),"premature")
             for path,pin in proofs.items():
                 require(digest(private(path))==pin,"changed")
-            require(digest(private(event/"candidate.json"))==candidate_hash,"changed")
+            require(digest(private(payload))==payload_hash,"changed")
             require(self.guard()>2,"expired")
             sent=self.wall
             intent=event/(role+"-intent.json")
             save(intent,dict(at=sent,turns=snapshot["turns"],message=digest(text.encode()),
-                             target=digest(cfg["threads"][role].encode()),candidate=candidate_hash))
+                             target=digest(cfg["threads"][role].encode()),**{("review" if review else "candidate"):payload_hash}))
             # The durable intent consumes this hop even if the transport result is lost.
             result=queue(cfg,role,text,self.guard())
             save(event/(role+"-transport.json"),dict(result,at=time.time()))
@@ -412,8 +486,11 @@ class Window:
         # Continuous time can reach its target just before the UTC start.
         while self.wall<self.start:
             self.pause(max(0.05,self.start-self.wall))
-        wakes=0
-        for seq in range(1,25):
+        day=cfg.get("day")
+        interval=day["interval_seconds"] if day else 3600
+        seen=set()
+        wakes=fresh=0
+        for seq in range(1,1+math.ceil(86400/interval)):
             if cfg["cloud"] and wakes>=cfg["max_wakes"]:
                 return "limit"
             while True:
@@ -429,20 +506,41 @@ class Window:
             save(event/"scan.json",dict(at=self.wall,turns=before["turns"],allow=before["allow"]))
             result=scout(self.root,cfg,seq,self.guard())
             self.guard()
-            status=result["status"]
-            save(event/"result.json",dict(at=self.wall,status=status))
-            if status=="candidate":
-                save(event/"candidate.json",result)
-                if not cfg["cloud"] or not before["allow"] or not idle():
-                    return "local_only"
-                after=self.observe()
-                if not (after["idle"] and after["allow"] and after["turns"]==before["turns"] and idle()):
-                    return "not_sent"
-                self.deliver(event,after,digest(encode(result)))
-                wakes+=1
-                if wakes>=cfg["max_wakes"]:
-                    return "limit"
-            self.pause(3600)
+            record=observation(result,seq)
+            route="none"
+            if not day or eligible(result,record,seen):
+                if record["status"]=="candidate":
+                    route="candidate"
+                elif day:
+                    fresh+=1
+                    if fresh%day["fresh_every"]==0:
+                        route="review"
+            save(event/"result.json",dict(record,at=self.wall,route=route))
+            if route=="none":
+                save(event/"finished.json",dict(at=self.wall,status="no_send"))
+            else:
+                review=route=="review"
+                payload=record if review else result
+                save(event/(route+".json"),payload)
+                block,after=self.first_gate(before)
+                if block in ("local_only","not_sent"):
+                    save(event/"finished.json",dict(at=self.wall,status=block))
+                    return block
+                if block:
+                    directory(event)
+                    require(not any(event.glob("*-intent.json")),"unknown")
+                    self.guard()
+                    save(event/"finished.json",dict(at=self.wall,status="not_sent",reason=block))
+                else:
+                    self.deliver(event,after,digest(encode(payload)),review)
+                    wakes+=1
+                    if wakes>=cfg["max_wakes"]:
+                        return "limit"
+            self.guard()
+            due=self.wall+interval
+            self.pause(interval)
+            while self.wall<due:
+                self.pause(max(0.05,due-self.wall))
         return "limit"
 
 

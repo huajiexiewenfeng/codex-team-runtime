@@ -96,7 +96,8 @@ def local_plan(item, now):
         return None
     if not results:
         return 0, first
-    if len(results)==1:
+    # An early feedback review may have used the second slot for the first reader.
+    if len(results)==1 or (item.get("reviewed") and results[0]["role"]==results[1]["role"]):
         return 2, next(r for r in ROLES if r!=results[0]["role"])
     if now-results[-1]["at"]>=21600:
         return 3, first
@@ -171,7 +172,7 @@ def route(item, tickets, remaining, reserve, free, now):
     if item.get("ticket") or item.get("pending") or (deadline and now>=deadline):
         decision = "hold"
     elif (item["difficulty"]=="complex" or item["conflict"]) and enough:
-        if item["results"] or urgent or not free or item.get("quiet"):
+        if item["results"] or urgent or free == [] or item.get("quiet"):
             decision = "foreground"
     return dict(decision=decision, available=free, held=held, urgent=urgent, send=False)
 

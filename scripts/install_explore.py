@@ -12,6 +12,13 @@ LIB = SRC/"python/src/codex_team_context"
 HEADER = b"#!/usr/bin/python3 -IBS\n"
 
 
+# Exact module bodies only. The generated adapter still pins the installed executable.
+COMPATIBLE_CYCLES = frozenset({
+    "62277f66deaea2b0f4b99de02eaa908b64bb5ca4bd1ee4b292293515cd4e462c",
+    "aa2ccc4125527bf0b9a5ea3fff587cc04644f5c93de46b8d2951f506eda8eca5",
+})
+
+
 def read(path):
     if path.resolve(strict=True)!=path or not path.is_file() or path.stat().st_nlink!=1:
         raise ValueError()
@@ -28,9 +35,8 @@ def apply(org,hub,rollback):
     expected = [sha((HEADER if i<2 else b"")+read(LIB/name)) for i,name in enumerate(
         ("personal_host.py","personal_cycle.py","personal_wiki.py","personal_learning.py","local_models.py"))]
     if actual[1] != expected[1]:
-        old = (hub/"cycle").read_bytes()
-        check(old.startswith(HEADER) and sha(old[len(HEADER):]) ==
-              "62277f66deaea2b0f4b99de02eaa908b64bb5ca4bd1ee4b292293515cd4e462c")
+        old = read(hub/"cycle")
+        check(old.startswith(HEADER) and sha(old[len(HEADER):]) in COMPATIBLE_CYCLES)
         expected[1] = sha(old)
     check(actual[:5] == expected)
     check(json.loads((hub/"config.json").read_bytes())["owner"]==os.environ["CODEX_THREAD_ID"])

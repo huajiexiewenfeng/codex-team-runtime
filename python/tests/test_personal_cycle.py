@@ -197,3 +197,122 @@ def chat(root,role,system,prompt,max_tokens):
         state.unlink()
         state.symlink_to(self.cfg)
         self.cli("status",ok=False)
+
+    def test_review_traces(self):
+        from types import SimpleNamespace
+        from itertools import product
+        api = runpy.run_path(str(self.home/"cycle"))
+        once, dispatch = api["once"], api["dispatch"]
+        calls = []
+        def chat(root, role, *args, **kwargs):
+            calls.append((now,role))
+            return str(now)
+        def health(root):
+            return {r:dict(busy=mode=="fallback" and now==0 and r==first)
+                    for r in api["ROLES"]}
+        store = SimpleNamespace(read=lambda path,size:path.read_text(),
+                                save=lambda path,obj:path.write_text(json.dumps(obj)))
+        once.__globals__.update(storage=store, time=SimpleNamespace(time=lambda:now),
+                                local=SimpleNamespace(chat=chat,health=health))
+        for first,complexity,mode in product(api["ROLES"], ("complex","normal"),
+                                             ("early","hour","late","no","fallback")):
+            other = next(r for r in api["ROLES"] if r!=first)
+            calls.clear()
+            now = 0
+            state = dict(items={},tickets={})
+            req = dict(self.offer,role=first,difficulty=complexity,conflict=complexity=="normal")
+            if mode=="hour":
+                req["deadline"]=3600
+            offer = dispatch(state,"offer",req,None)
+            path = self.home/"state.json"
+            path.write_text(json.dumps(state))
+            once(self.home,None,True)
+            if mode!="no":
+                now=30
+                with api["ledger"](self.home) as state:
+                    claim=dict(offer,remaining=2,reserve=1,role=first,authorized=True,thread=str(uuid4()))
+                    ticket=dispatch(state,"claim",claim,None)
+                    link=dict(ticket=ticket["ticket"],thread=claim["thread"],turn="demo")
+                    dispatch(state,"bind",link,None)
+                    self.assertFalse(dispatch(state,"claim",claim,None)["send"])
+            for now in (60,300,360,600,21900,64800):
+                if mode!="no" and now==(360 if mode=="late" else 60):
+                    with api["ledger"](self.home) as state:
+                        receipt=dict(link,verified=True,answer_sha256="a"*64,feedback="复看")
+                        for replay in (False,True):
+                            self.assertIs(dispatch(state,"settle",receipt,None)["replay"],replay)
+                if now in (300,600,21900,64800):
+                    once(self.home,None,True)
+            expected = {"fallback":[(0,other),(300,first),(21900,first)],
+                        "late":[(0,first),(300,other),(600,first)],
+                        "no":[(0,first),(300,other),(21900,first)]}
+            self.assertEqual(calls,expected.get(mode,[(0,first),(300,first),(600,other)]),mode)
+            self.assertEqual(len(json.loads(path.read_text())["tickets"]),int(mode!="no"))
+
+    def test_review_guards(self):
+        plan=runpy.run_path(str(self.home/"cycle"))["local_plan"]
+        item=dict(self.offer,feedback="意见",reviewed=True,results=[dict(role="ceo",at=1)]*2)
+        self.assertEqual(plan(item,600),(2,"liaison"))
+        for guard in (dict(quiet=True),dict(retry=601),dict(pending="x"),
+                      dict(withdrawn=True),dict(deadline=600),dict(results=item["results"]*2)):
+            self.assertIsNone(plan(dict(item,**guard),600))
+        self.assertEqual(plan(dict(item,reviewed=False),600),(1,"ceo"))
+
+    def test_probe_changes_at_claim(self):
+        h=self.cli("offer",self.offer)["sha256"]
+        route=dict(id="demo",sha256=h,remaining=2,reserve=1)
+        claim=dict(route,authorized=True,role="ceo",thread=str(uuid4()))
+        self.cfg.write_text('["ceo","liaison"]')
+        self.assertEqual(self.cli("route",route)["decision"],"foreground")
+        self.cfg.write_text("invalid")
+        self.assertEqual(self.step(),"unavailable")
+        for op,req in (("route",route),("claim",claim)):
+            out=self.cli(op,req)
+            self.assertEqual(out["decision"],"defer")
+            self.assertIsNone(out["available"])
+            self.assertFalse(out["send"])
+            self.assertNotIn("ticket",out)
+        self.assertEqual(self.cli("status")["held"],0)
+        self.cfg.write_text("{}")
+        self.assertEqual(self.step(),"saved")
+        self.cfg.write_text("invalid")
+        self.assertTrue(self.cli("claim",claim)["send"])
+        self.assertFalse(self.cli("claim",claim)["send"])
+        self.assertEqual(self.cli("status")["held"],1)
+
+    def test_route_matrix(self):
+        from itertools import product
+        from types import SimpleNamespace
+        dispatch=runpy.run_path(str(self.home/"cycle"))["dispatch"]
+        def health(root):
+            return {r:dict(busy=v) for r,v in zip(("ceo","liaison"),probe) if v is not None}
+        dispatch.__globals__.update(local=SimpleNamespace(health=health),time=SimpleNamespace(time=lambda:0))
+        stages = [dict(),dict(deadline=901),dict(deadline=900),dict(results=[{"role":"ceo"}]),
+                  dict(quiet=True),dict(pending="x"),dict(deadline=-1)]
+        probes = [(a,b) for a in (True,False) for b in (True,False)]
+        probes.extend([(None,None),(None,False),(False,None)])
+        targets=controls=0
+        for kind,stage,probe,budget in product(("normal","conflict","complex"),stages,probes,
+                                               (None,0,1,2,3)):
+            item=dict(self.offer,difficulty="complex" if kind=="complex" else "normal",
+                      conflict=kind=="conflict",sha256="a"*64,results=[])
+            item.update(stage)
+            state=dict(items=dict(demo=item),tickets={})
+            route=dict(id="demo",sha256=item["sha256"],remaining=budget,reserve=1)
+            claim=dict(route,role="ceo",authorized=True,thread=str(uuid4()))
+            hold="pending" in stage or stage.get("deadline")==-1
+            eligible=kind!="normal" and budget in (2,3) and not hold
+            reason=bool(item["results"] or item.get("quiet") or stage.get("deadline")==900)
+            send=eligible and (reason or probe==(True,True))
+            if eligible and not reason and None in probe:
+                targets+=1
+            else:
+                controls+=1
+            decision="hold" if hold else "foreground" if send else (
+                "local" if None not in probe and False in probe else "defer")
+            for op,req in (("route",route),("claim",claim)):
+                result=dispatch(state,op,req,None)
+                self.assertEqual(result["decision"],decision)
+                self.assertIs(result["send"],op=="claim" and send)
+            self.assertEqual(len(state["tickets"]),int(send))
+        self.assertEqual((targets,controls),(24,711))

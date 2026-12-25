@@ -284,3 +284,231 @@ class Night(unittest.TestCase):
             runpy.run_path(str(self.root/"night"))["queue"](self.cfg,"ceo","fixed",10)
             self.assertEqual(run.call_args.args[0][1:],
                              ["queue","--thread",self.cfg["threads"]["ceo"],"--message","fixed"])
+
+    def day(self,every=1,limit=1):
+        self.cfg.update(day=dict(interval_seconds=1200,fresh_every=every,
+                             liaison_first="inspect {event}",ceo_review="verify {event}"),
+                        max_wakes=limit)
+        self.file.write_text(json.dumps(self.cfg))
+        self.root=self.base/"day test"
+        subprocess.run(self.cmd[:-1]+[self.root],cwd="/",capture_output=True,env=self.env,check=True)
+        self.g["scout"]=self.facts
+
+    def facts(self,root,cfg,seq,seconds):
+        self.scans.append(self.wall)
+        return dict(seq=seq,sample="%064x"%seq,sha256="a"*64,status="quiet",
+                    file="python/src/codex_team_context/personal_daily.py",
+                    diag=dict(stage="complete",ceo="quiet",liaison="quiet",extra="secret"))
+
+    def test_day_arguments(self):
+        self.day()
+        self.g["queue"]=self.real_queue
+        event=self.root/"events/01"
+        def capture(argv,**opts):
+            role=("liaison","ceo","manager")[len(self.sent)]
+            message=("inspect ","verify ","third ")[len(self.sent)]+str(event)
+            self.assertEqual(argv,[self.g["CLI"],"queue","--thread",self.cfg["threads"][role],
+                                   "--message",message])
+            self.sent.append(role)
+            self.ids[role]="new"
+            if role=="manager":
+                self.api["save"](event/"closed.json",dict(event="01",closed=True))
+            else:
+                self.api["save"](event/(role+".json"),dict(event="01",next=True))
+            return subprocess.CompletedProcess(argv,0,b"",b"")
+        with patch("subprocess.run",side_effect=capture),patch("subprocess.Popen",side_effect=AssertionError):
+            self.assertEqual(self.start()["status"],"limit")
+            with self.assertRaises(FileExistsError):
+                self.start()
+        self.assertEqual(self.sent,["liaison","ceo","manager"])
+        self.assertFalse((event/"candidate.json").exists())
+        for name in ("review","result"):
+            raw=(event/(name+".json")).read_text()
+            self.assertNotIn("secret",raw)
+            self.assertEqual(json.loads(raw)["status"],"quiet")
+
+    def test_fresh_only_shared_limit(self):
+        self.day(2,2)
+        def scan(*args):
+            obj=self.facts(*args)
+            i=obj["seq"]
+            if i==1:
+                obj.update(reason="seen")
+            if i in (2,3):
+                obj.update(status="busy" if i==2 else "unavailable")
+            if i in (4,5,6,11):
+                obj.update(sample="%064x"%(i-3))
+            if i==7:
+                del obj["sha256"]
+            if i==8:
+                obj["diag"]["stage"]="changed"
+            if i==9:
+                obj["seq"]=10
+            if i==12:
+                obj["status"]="candidate"
+                obj["diag"]["ceo"]="candidate"
+            return obj
+        def stop(cfg,role,text,seconds):
+            event=Path(text.split(" ",1)[1])
+            self.sent.append((role,event.name))
+            self.ids[role]="new"
+            self.api["save"](event/(role+".json"),dict(event=event.name,next=False))
+            return {"exitCode":0}
+        self.g.update(scout=scan,queue=stop)
+        self.assertEqual(self.start()["status"],"limit")
+        self.assertEqual(self.sent,[("ceo","12"),("liaison","13")])
+        self.assertTrue(all(b-a>=1200 for a,b in zip(self.scans,self.scans[1:])))
+        self.assertEqual(len(self.scans),13)
+
+    def test_day_limits(self):
+        validate=self.api["validate"]
+        with self.assertRaises(ValueError):
+            validate(dict(self.cfg,max_wakes=4))
+        self.day(limit=12)
+        validate(self.cfg)
+        for change in (dict(interval_seconds=1199),dict(interval_seconds=3601),
+                       dict(fresh_every=True),dict(fresh_every=0),dict(ceo_review="missing")):
+            with self.assertRaises(ValueError):
+                validate(dict(self.cfg,day=dict(self.cfg["day"],**change)))
+        with self.assertRaises(ValueError):
+            validate(dict(self.cfg,max_wakes=13))
+
+    def test_day_rechecks_credit(self):
+        self.day()
+        def first(cfg,role,*args):
+            self.sent.append(role)
+            self.allow=False
+            self.ids[role]="new"
+            self.api["save"](self.root/"events/01/liaison.json",dict(event="01",next=True))
+            return {"exitCode":0}
+        self.g["queue"]=first
+        with self.assertRaisesRegex(ValueError,"blocked"):
+            self.start()
+        self.assertEqual(self.sent,["liaison"])
+
+    def test_legacy_complete_quiet(self):
+        def scan(*args):
+            if self.scans:
+                (self.root/"STOP").touch()
+            return self.facts(*args)
+        self.g["scout"]=scan
+        with self.assertRaisesRegex(ValueError,"stopped"):
+            self.start()
+        self.assertFalse(self.sent)
+        self.assertFalse((self.root/"events/01/review.json").exists())
+
+    def test_twelve_quiet_stops(self):
+        self.day(limit=12)
+        previous={}
+        def observe(cfg,turns,seconds,follow=None):
+            answer=self.sample(cfg,turns,seconds,follow)
+            if follow:
+                answer["previous"]=previous[follow]
+            return answer
+        def stop(cfg,role,text,seconds):
+            event=Path(text.split(" ",1)[1])
+            self.sent.append(role)
+            previous[role]=self.ids[role]
+            self.ids[role]=event.name
+            self.api["save"](event/(role+".json"),dict(event=event.name,next=False))
+            return {"exitCode":0}
+        self.g.update(sample=observe,queue=stop)
+        self.assertEqual(self.start()["status"],"limit")
+        self.assertEqual(self.sent,["liaison"]*12)
+        self.assertEqual(len(self.scans),12)
+
+    def test_disagreement(self):
+        result=self.facts(None,None,1,0)
+        result["diag"]["ceo"]="candidate"
+        result["lead_line"]=42
+        record=self.api["observation"](result,1)
+        self.assertEqual(record["lead_line"],42)
+        seen=set()
+        self.assertTrue(self.api["eligible"](result,record,seen))
+        self.assertFalse(self.api["eligible"](result,record,seen))
+
+    def check_yield(self,reason,hid_call=None):
+        self.day()
+        calls=[]
+        probes=[]
+        def hid():
+            calls.append(True)
+            return len(calls)!=hid_call
+        def probe(*args):
+            probes.append(True)
+            result=self.sample(*args)
+            if len(probes)==2:
+                if reason=="active":
+                    return dict(idle=False,active=True,allow=True)
+                if reason=="turn_changed":
+                    self.ids["worker"]=result["turns"]["worker"]="later"
+            return result
+        def scan(*args):
+            data=self.facts(*args)
+            if data["seq"]==2:
+                data["sample"]="%064x"%1
+            return data
+        def send(cfg,role,text,seconds):
+            self.sent.append((role,text))
+            self.ids[role]="new"
+            self.api["save"](self.root/"events/03/liaison.json",dict(event="03",next=False))
+            return {"exitCode":0}
+        self.g.update(idle=hid,sample=probe,scout=scan,queue=send)
+        self.assertEqual(self.start()["status"],"limit")
+        self.assertEqual(self.sent,[("liaison","inspect "+str(self.root/"events/03"))])
+        self.assertEqual(len(self.scans),3)
+        self.assertTrue(all(b-a>=1200 for a,b in zip(self.scans,self.scans[1:])))
+        first=self.root/"events/01"
+        self.assertFalse(list(first.glob("*-intent.json")))
+        receipt=json.loads((first/"finished.json").read_text())
+        self.assertEqual((receipt["status"],receipt["reason"]),("not_sent",reason))
+
+    def test_yield_first_hid(self):
+        self.check_yield("hid_busy",3)
+
+    def test_yield_second_hid(self):
+        self.check_yield("hid_busy",4)
+
+    def test_yield_turn(self):
+        self.check_yield("turn_changed")
+
+    def test_yield_active(self):
+        self.check_yield("active")
+
+    def test_busy_and_credit_denied(self):
+        self.day()
+        def scan(*args):
+            self.allow=False
+            self.g["idle"]=lambda:False
+            return self.facts(*args)
+        self.g["scout"]=scan
+        self.assertEqual(self.start()["status"],"not_sent")
+        self.assertEqual(len(self.scans),1)
+        self.assertFalse(self.sent)
+
+    def test_legacy_hid_still_stops(self):
+        self.g["idle"]=lambda:not self.scans
+        self.assertEqual(self.start()["status"],"local_only")
+        self.assertFalse(self.sent)
+
+    def test_day_bad_host_stops(self):
+        self.day()
+        def scan(*args):
+            self.g["sample"]=lambda *args:dict(idle=False,allow=True,active=False)
+            return self.facts(*args)
+        self.g["scout"]=scan
+        self.assertEqual(self.start()["status"],"not_sent")
+        self.assertEqual(len(self.scans),1)
+        self.assertFalse(self.sent)
+
+    def test_yield_forbidden_with_existing_intent(self):
+        self.day()
+        def scan(*args):
+            self.api["save"](self.root/"events/01/liaison-intent.json",{})
+            self.g["idle"]=lambda:False
+            return self.facts(*args)
+        self.g["scout"]=scan
+        with self.assertRaisesRegex(ValueError,"unknown"):
+            self.start()
+        self.assertEqual(len(self.scans),1)
+        self.assertFalse(self.sent)
