@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RSI · 迭代工作台</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#08776e"/><path d="M8 20 18 10l10 10m-20 6 10-10 10 10" fill="none" stroke="#fff" stroke-width="3"/><path d="M23 9h6v6" fill="none" stroke="#92ead1" stroke-width="2"/></svg>RSI<span>迭代工作台</span></div>
+    <div class="updates"><span id="sync" role="status">正在获取数据…</span><button id="refresh"></button></div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="notice" role="alert" hidden></div>
+  <div class="heading"><h1 id="heading">迭代总览</h1><span id="time"></span></div>
+  <section aria-label="当前筛选汇总" id="stats"></section>
+  <div class="layout">
+    <aside><nav class="panel" aria-label="团队选择"><h2>团队<span id="teamCount"></span></h2><div id="teams"></div></nav>
+      <section id="observations" class="panel" hidden></section>
+    </aside>
+    <section class="panel ledger" aria-label="迭代记录">
+      <div class="filters">
+        <label class="search"><span id="glass"></span><input type="search" id="search" placeholder="搜索改动、指标、证据…" aria-label="搜索记录"></label>
+        <select id="round" aria-label="轮次"><option value="">全部轮次</option></select>
+        <select id="decision" aria-label="决定"><option value="">全部决定</option></select>
+        <button id="reset" disabled></button>
+      </div>
+      <div id="records" aria-busy="true"><div class="empty">正在读取本机记录…</div></div>
+    </section>
+  </div>
+  <footer>本机只读 · 每 30 秒刷新<span>仅统计已接入的迭代记录</span></footer>
+</main>
+</body>
+</html>
