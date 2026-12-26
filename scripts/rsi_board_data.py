@@ -93,7 +93,7 @@ def obj(path):
 
 def config(path):
     c=obj(path)
-    require(set(c)<={"registry","runtimeTeam","port","org","orgs","window","pack","roots","overrides"})
+    require(set(c)<={"registry","runtimeTeam","port","org","orgs","window","pack","roots","overrides","codexUsage"})
     require(type(c["port"]) is int and 1024<=c["port"]<=65535)
     ident(c["runtimeTeam"])
     require(type(c.get("orgs",{})) is dict)
@@ -181,7 +181,8 @@ def native(data,folder,name,team,overrides):
     for k in ("round","title","unit","sample","scope","change","metric","reason"):
         if k in overrides:
             record[k]=overrides[k]
-    return item(record)
+    from rsi_board_notes import describe
+    return item(describe(record,rows,overrides))
 
 
 def native_items(org,team,items,reserved,overrides):
@@ -226,9 +227,9 @@ def receipt(row):
     return (total,a,b,d,source,coverage)
 
 
-def account(items,rows,incomplete):
+def account(items,rows,incomplete,conflicts=()):
     groups=defaultdict(list)
-    bad=set()
+    bad=set(conflicts)
     by_id=defaultdict(list)
     for row in rows:
         by_id[row["receiptId"]].append(row)
@@ -244,6 +245,9 @@ def account(items,rows,incomplete):
             bad.update(keys)
     for k,record in items.items():
         values=groups[k]
+        if sum(v[0] for v in values)>2**53-1:
+            bad.add(k)
+            values=[]
         def subtotal(i):
             known=[v[i] for v in values if v[i] is not None]
             return count(sum(known)) if known else None
@@ -414,8 +418,16 @@ def snapshot(c):
     for k in conflicts:
         extras.pop(k)
         issue(k[0])
+    bad=set()
+    if "codexUsage" in c:
+        from rsi_board_usage import merge
+        try:
+            receipts,bad=merge(c["codexUsage"],items,receipts,obj,receipt)
+        except ERRORS:
+            incomplete=True
+            issue(runtime if runtime in teams else None)
     items.update(extras)
-    for k in account(items,receipts,incomplete):
+    for k in account(items,receipts,incomplete,bad):
         if k[0] in teams:
             issue(k[0])
     for t,team in teams.items():

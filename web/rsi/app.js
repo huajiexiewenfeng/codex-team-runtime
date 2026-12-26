@@ -15,7 +15,7 @@ function icon(name) {
 const decisions = new Map(Object.entries({keep:"已保留",pending:"待决定",retry:"重试",withdraw:"已撤回",stop:"已停止",expired:"已过期",not_adopted:"未采纳"}));
 const labels = new Map(Object.entries({
   propose:"提出",plan:"制定方案",measure:"测量",review:"复核",decide:"决定",manager:"负责人",liaison:"联络员",ceo:"CEO",worker:"执行者",
-  pass:"通过",fail:"未通过",higher:"越高越好",lower:"越低越好",
+  pass:"通过",fail:"未通过",unknown:"未知",higher:"越高越好",lower:"越低越好",
   connected:"已接入",empty:"暂无记录",unconnected:"未接入",historical:"仅历史",error:"读取异常",
   complete:"完整",partial:"部分",missing:"缺失",conflict:"有冲突"
 }));
@@ -117,11 +117,11 @@ function details(x,rows) {
       (m.denominator!=null?" · 分母 "+esc(m.denominator):"")+'</small></td><td>'+measurement(m,'before')+'</td><td>'+measurement(m,'after')+'</td><td class="'+d.tone+'">'+d.text+'</td></tr>';
   }).join("");
   const history=(x.history||[]).map(h=>'<li><div class="traceHead"><b>'+word(h.op)+" · "+word(h.actor)+'</b><small>'+date(h.at)+'</small></div>'+
-    (h.note?'<p>'+esc(h.note)+'</p>':"")+(h.ref?'<div class="ref">证据 · '+esc(h.ref)+'</div>':"")+'</li>').join("");
+    (h.note?'<p>'+esc(h.op==="decide"&&decisions.has(h.note)?decisions.get(h.note):h.note)+'</p>':"")+(h.ref?'<div class="ref">证据 · '+esc(h.ref)+'</div>':"")+'</li>').join("");
   return '<div class="detail"><div class="inner"><h3>改动与验证</h3><p>'+esc(x.change||"未提供改动说明")+'</p><dl class="meta">'+
-    field("样本",esc(x.sample??"未知"))+field("范围",esc(x.scope||"未知"))+field("保护检查",word(x.guard))+field("当前阶段",word(x.stage))+
+    field("样本",esc(x.sample||"未知"))+field("范围",esc(x.scope||"未知"))+field("测量时的保护检查",word(x.guard))+field("当前阶段",word(x.stage))+
     '</dl><table aria-label="指标明细"><thead><tr><th>指标</th><th>改动前</th><th>改动后</th><th>变化量</th></tr></thead><tbody>'+table+'</tbody></table>'+
-    '<h3>决定与依据 · '+decisions.get(status)+'</h3><p>'+esc(x.reason||(status==="pending"?"尚无正式决定":"未提供决定理由"))+'</p>'+
+    '<h3>正式决定与依据 · '+decisions.get(status)+'</h3><p>'+esc(x.reason||(status==="pending"?"尚无正式决定":"未提供决定理由"))+'</p>'+
     '<div class="split"><div><h3>Token 用量 · '+word(t.coverage||"missing")+'</h3><dl class="usage">'+
     field("合计",total(t))+field("输入",fmt(t.input))+field("其中缓存",fmt(t.cached))+field("输出",fmt(t.output))+
     '</dl><p class="dim">来源 · '+esc(t.sources?.join("、")||"未知")+'</p>'+
@@ -136,9 +136,10 @@ function row(x) {
     '<div class="mainCell"><strong>'+(String(x.scope||"").startsWith("历史")?'<span class="archive">历史</span>':"")+esc(x.title||x.id)+'</strong><span class="desc">'+esc(x.change||"暂无改动说明")+'</span></div>'+
     '<div class="metricCell"><span class="sub">'+esc(m.name||"未提供指标")+(rows.length>1?" · 共 "+rows.length+" 项":"")+
     '</span><span class="pair">'+metricValue(m.before,m.unit)+icon("arrow")+'<span class="'+difference(m).tone+'">'+metricValue(m.after,m.unit)+'</span></span>'+
-    '<span class="sub">'+esc(x.sample??"样本未知")+'</span></div>'+
+    '<span class="sub">'+esc(x.sample||"样本未知")+'</span></div>'+
     '<div class="tokenCell"><span class="sub">Token · '+word(t.coverage||"missing")+'</span><b>'+total(t)+'</b></div>'+
-    '<span class="badge '+status+'">'+decisions.get(status)+'</span><span class="chevron">'+icon("down")+'</span></summary>'+
+    '<span class="verdict"><span class="badge '+status+'">'+decisions.get(status)+'</span>'+
+    (x.guard==="pass"&&status==="withdraw"?'<small>测量保护通过</small>':"")+'</span><span class="chevron">' +icon("down")+'</span></summary>'+
     (expanded?details(x,rows):"")+'</details>';
 }
 function render() {
