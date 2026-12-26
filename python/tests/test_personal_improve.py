@@ -1,6 +1,9 @@
 """Synthetic foreground organization, fresh executable per operation."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
+import runpy
+from unittest.mock import patch
 from pathlib import Path
 import subprocess
 import sys
@@ -49,6 +52,67 @@ class Improve(unittest.TestCase):
         if ok is not None:
             self.assertEqual((p.returncode,result["ok"]),(int(not ok),ok),result)
         return result
+
+    def test_absence_pairs(self):
+        for name in ("a", "9-b", "abc_d", "z"*48):
+            req = dict(GET,id=name)
+            with self.subTest(name=name):
+                self.assertEqual(self.call(req,ok=False), dict(ok=False,error="not_found"))
+                path = self.org/"data/.improve"/(name+".json")
+                path.write_bytes(b"{}")
+                path.chmod(0o644)
+                rejected = dict(ok=False,error="improve_rejected")
+                self.assertEqual(self.call(req,ok=False), rejected)
+                path.chmod(0o600)
+                path.write_bytes(b'{"rows":')
+                self.assertEqual(self.call(req,ok=False), rejected)
+
+    def test_absence_requires_valid_request_and_directory(self):
+        rejected = dict(ok=False,error="improve_rejected")
+        for req in (dict(GET,extra=True),dict(GET,id="../bad"),dict(GET,id="a"*49)):
+            self.assertEqual(self.call(req,ok=False), rejected)
+        self.assertEqual(self.call(GET,"outsider",False), rejected)
+        folder = self.org/"data/.improve"
+        folder.mkdir(mode=0o700,exist_ok=True)
+        path = folder/"sample.json"
+        path.symlink_to(folder/"missing")
+        self.assertEqual(self.call(GET,ok=False), rejected)
+        path.unlink()
+        folder.chmod(0o755)
+        self.assertEqual(self.call(GET,ok=False), rejected)
+        folder.chmod(0o700)
+        moved = folder.rename(folder.with_name("other"))
+        folder.symlink_to(moved)
+        self.assertEqual(self.call(GET,ok=False), rejected)
+
+    def test_disappearance_and_failed_checks(self):
+        api = runpy.run_path(str(SRC/"python/src/codex_team_context/personal_improve.py"))
+        data = self.org/"data"
+        self.call(PROPOSE,"ceo")
+        folder = data/".improve"
+        fd = os.open(data,os.O_RDONLY|os.O_DIRECTORY)
+        self.addCleanup(os.close,fd)
+        class Wiki:
+            @staticmethod
+            def fields(req, fields):
+                pass
+        def vanished(*args):
+            (folder/"sample.json").unlink()
+            return [], None
+        with patch.dict(api["operate"].__globals__, read_record=vanished):
+            with self.assertRaises(ValueError):
+                api["operate"](Wiki,data,"manager",GET,fd)
+        absent = api["confirmed_absent"]
+        with patch.object(os,"stat",side_effect=PermissionError), self.assertRaises(PermissionError):
+            absent(fd,folder,"sample")
+        with patch.object(os,"listdir",side_effect=FileNotFoundError), self.assertRaises(FileNotFoundError):
+            absent(fd,folder,"sample")
+        def swap(_):
+            folder.rename(data/"other")
+            folder.mkdir(mode=0o700)
+            return []
+        with patch.object(os,"listdir",side_effect=swap), self.assertRaises(ValueError):
+            absent(fd,folder,"sample")
 
     def test_success(self):
         for req,actor in [(PROPOSE,"ceo"),(PLAN,"manager"),(MEASURE,"manager"),

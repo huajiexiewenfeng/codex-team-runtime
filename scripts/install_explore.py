@@ -14,6 +14,8 @@ HEADER = b"#!/usr/bin/python3 -IBS\n"
 
 # Exact module bodies only. The generated adapter still pins the installed executable.
 COMPATIBLE_CYCLES = frozenset({
+    "bb5db1afa2b951aefeda21d35b6897354d6712e29de52448543be4015b7957ca",
+    "8d08310647022db0986c0f70dc3c3a832cdd0a0ec777f55a80d774aa25120ec2",
     "62277f66deaea2b0f4b99de02eaa908b64bb5ca4bd1ee4b292293515cd4e462c",
     "aa2ccc4125527bf0b9a5ea3fff587cc04644f5c93de46b8d2951f506eda8eca5",
     "e133fef4cfb1c2e179456b31417381633e233e5dd68d2dc7b884adf394eaa647",
@@ -39,6 +41,9 @@ def apply(org,hub,rollback):
         old = read(hub/"cycle")
         check(old.startswith(HEADER) and sha(old[len(HEADER):]) in COMPATIBLE_CYCLES)
         expected[1] = sha(old)
+    if actual[3] in ("bce6210cfac834f5e7a8cb2dbdfafe2d5d559759eba5848f64c48688a2ece6e1",
+                     "421d7e28f9d3319940e65725e506221c0f2329e924d5607200536840c7b854bc"):
+        expected[3] = actual[3]
     check(actual[:5] == expected)
     check(json.loads((hub/"config.json").read_bytes())["owner"]==os.environ["CODEX_THREAD_ID"])
     private(org/"skills")

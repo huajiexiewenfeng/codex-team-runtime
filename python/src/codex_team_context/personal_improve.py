@@ -174,16 +174,38 @@ def view(w, name, rows, actor):
     return result
 
 
-def operate(w, data, actor, req):
+def confirmed_absent(data_fd, folder, name):
+    """Only a missing leaf in the verified, locked tree can mean not_found."""
+    leaf = name + ".json"
+    original = folder.lstat()
+    fd = os.open(folder.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=data_fd)
+    try:
+        check(os.path.samestat(original, os.fstat(fd)))
+        try:
+            os.stat(leaf, dir_fd=fd, follow_symlinks=False)
+        except FileNotFoundError:
+            check(leaf not in os.listdir(fd))
+            check(os.path.samestat(private(folder.parent).lstat(), os.fstat(data_fd)))
+            check(os.path.samestat(private(folder).lstat(), os.fstat(fd)))
+            return True
+        return False
+    finally:
+        os.close(fd)
+
+
+def operate(w, data, actor, req, data_fd):
     folder = data/".improve"
     folder.mkdir(mode=0o700,exist_ok=True)
     private(folder)
     name = key(req["id"])
-    rows, pin = read_record(w,folder,name)
     op = req["op"]
     if op == "get":
         w.fields(req,"op id")
-        check(rows)
+        if confirmed_absent(data_fd,folder,name):
+            return dict(ok=False,error="not_found")
+    rows, pin = read_record(w,folder,name)
+    if op == "get":
+        check(rows)  # A previously observed record must still be readable.
     else:
         validate(w,req,actor)
     if rows:
@@ -238,7 +260,7 @@ def main():
     fd = os.open(org/"data",os.O_DIRECTORY|os.O_RDONLY|os.O_NOFOLLOW)
     try:
         fcntl.flock(fd,fcntl.LOCK_EX)
-        return operate(w,org/"data",identity["actor"],req)
+        return operate(w,org/"data",identity["actor"],req,fd)
     finally:
         os.close(fd)
 
@@ -246,7 +268,11 @@ def main():
 if __name__ == "__main__":
     os.umask(0o077)
     try:
-        print(json.dumps(main(),ensure_ascii=False))
+        result = main()
+        if result.get("error") == "not_found":
+            print('{"ok":false,"error":"not_found"}')
+            sys.exit(1)
+        print(json.dumps(result,ensure_ascii=False))
     except Exception:
         print('{"ok":false,"error":"improve_rejected"}')
         sys.exit(1)

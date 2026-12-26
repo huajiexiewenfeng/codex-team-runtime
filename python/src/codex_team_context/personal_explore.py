@@ -146,7 +146,14 @@ def operate(w, org, hub, actor, req):
         check(digest(answer["text"].encode()) == answer["answer_sha256"])
     check(type(result["pending"]) is bool and type(result["quiet"]) is bool)
     check(result["feedback"] is None or type(result["feedback"]) is str)
+    reviewed = result.get("reviewed")  # Older cycle readers supply no evidence.
+    if "reviewed" in result:
+        if result["feedback"] is None:
+            check(reviewed is None)
+        else:
+            check(type(reviewed) is bool)
     return dict(ok=True,id=token,sha256=result["sha256"],source=material["source"],
+                reviewed=reviewed,
                 focus=material["focus"],results=result["results"],feedback=result["feedback"],
                 pending=result["pending"],quiet=result["quiet"],handoff=result["handoff"] is not None,
                 status="待核")

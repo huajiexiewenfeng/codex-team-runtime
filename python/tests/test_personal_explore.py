@@ -78,6 +78,8 @@ def chat(home,role,system,prompt,max_tokens):
         self.assertEqual(self.call({},"manager","status")["tracked"],1)
         self.call(dict(OFFER,focus="不同意图"),ok=False)
         packet = self.call(dict(id=a["id"]),"manager","read")
+        self.assertIsNone(packet["reviewed"])
+        self.assertIsNone(self.call(READ)["reviewed"])
         self.assertNotIn("hidden",packet["text"])
         self.assertIn("匿名问题",packet["text"])
         self.assertEqual(self.call(READ,"liaison")["results"],[])
@@ -93,6 +95,9 @@ def chat(home,role,system,prompt,max_tokens):
         self.call(link,"manager","bind")
         self.call(dict(link,verified=True,feedback="前台待核",answer_sha256="a"*64),"manager","settle")
         self.assertEqual(self.call(READ)["feedback"],"前台待核")
+        self.assertIs(self.call(READ)["reviewed"],False)
+        self.assertEqual(self.call({},"manager","once --foreground")["status"],"quiet")
+        self.assertIs(self.call(READ,"liaison")["reviewed"],True)
         self.call(dict(id=a["id"],sha256=a["sha256"]),"manager","withdraw")
         self.call(READ,ok=False)
         self.call(OFFER,ok=False)
@@ -140,6 +145,46 @@ def chat(home,role,system,prompt,max_tokens):
         self.apply(ok=False)
         self.apply(rollback=True,ok=False)
         self.assertEqual(self.call(dict(op="status"),cmd="wiki")["actor"],"ceo")
+
+
+    def test_read_evidence_matrix(self):
+        import runpy
+        from types import SimpleNamespace
+        from itertools import product
+        self.call(PAGE,cmd="wiki")
+        token=self.call(OFFER)["id"]
+        state=json.loads((self.hub/"state.json").read_bytes())
+        initial=state["items"][token]
+        dispatch=runpy.run_path(str(SRC/LIB/"personal_cycle.py"))["dispatch"]
+        operate=runpy.run_path(str(SRC/LIB/"personal_explore.py"))["operate"]
+        wiki=SimpleNamespace(**runpy.run_path(str(SRC/LIB/"personal_wiki.py")))
+        def read(actor,fields):
+            state["items"][token]=dict(initial,**fields)
+            reply=dispatch(state,"read",dict(id=token),None)
+            operate.__globals__["call"]=lambda *_:reply
+            view=operate(wiki,self.org,self.hub,actor,READ)
+            self.assertIs(view["reviewed"],reply["reviewed"])
+            return view
+
+        for actor,delay,quiet in product(("ceo","liaison"),(300,1800),(True,False)):
+            fields=dict(feedback="反馈",quiet=quiet)
+            waiting=read(actor,dict(fields,retry=delay))
+            done=read(actor,dict(fields,reviewed=True))
+            self.assertIs(waiting.pop("reviewed"),False)
+            self.assertIs(done.pop("reviewed"),True)
+            self.assertEqual(waiting,done)
+        for actor in ("ceo","liaison"):
+            for extra,want in (({},None),({"feedback":"反馈"},False),
+                               (dict(feedback="反馈",pending="pending"),False),
+                               (dict(feedback="反馈",retry=1800),False),
+                               (dict(feedback="反馈",reviewed=True),True),
+                               (dict(feedback="反馈",quiet=True,reviewed=True),True)):
+                self.assertIs(read(actor,extra)["reviewed"],want)
+        reply=dispatch(state,"read",dict(id=token),None)
+        for bad in (1,0,"true",[],None):
+            operate.__globals__["call"]=lambda *_:dict(reply,reviewed=bad)
+            with self.assertRaises(ValueError):
+                operate(wiki,self.org,self.hub,"liaison",READ)
 
 
 if __name__ == "__main__":

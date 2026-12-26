@@ -74,6 +74,11 @@ def generation(path):
 
 def choose(root, state, now):
     choices = []
+    # FIFO among known failures. Keep this separate from progress: a failed
+    # first read has neither a note nor a completed step.
+    deferred = state.get("deferred", {})
+    rank = {key: i+1 for i, key in enumerate(deferred)}
+    active = set()
     invalid = 0
     for path in (root / "inbox").iterdir():
         match = NAME.fullmatch(path.name)
@@ -94,8 +99,34 @@ def choose(root, state, now):
             old["generation"] = stamp
         if old.get("done") or old.get("due", 0) > now:
             continue
+        if not old.get("pending") and deferred.get(key) == [sha, stamp]:
+            active.add(key)
         choices.append((bool(old), old.get("due", 0), key, sha, old, stamp))
-    return min(choices) if choices else None, invalid
+    for key in deferred.keys() - active:
+        del deferred[key]
+    # Snapshot eligible first reads and retries. Later offers join the next
+    # batch, even when their names sort first. Ordinary reviews never reserve
+    # priority over new work. Revalidate every ticket on every invocation.
+    eligible = {}
+    reviews = []
+    for row in choices:
+        review, _, key, sha, _, stamp = row
+        if review and key not in active:
+            reviews.append(row)
+        else:
+            eligible[digest(json.dumps([key, sha, stamp]))] = row
+    batch = [ticket for ticket in state.pop("batch", []) if ticket in eligible]
+    if not batch:
+        def priority(ticket):
+            row = eligible[ticket]
+            return (rank[row[2]] if row[2] in active else 0, row)
+        batch = sorted(eligible, key=priority)
+        if reviews and len(active) == len(batch):
+            return min(reviews), invalid
+    if not batch:
+        return None, invalid
+    state["batch"] = batch
+    return eligible[batch[0]], invalid
 
 
 def run(root, manual, chat, model_error):
@@ -160,12 +191,24 @@ def run(root, manual, chat, model_error):
     except (model_error, ValueError) as exc:
         state["items"][key] = old
         busy = exc.args == ("本地模型忙，本次让路",)
+        if not busy:
+            if state.get("batch"):
+                state["batch"].pop(0)
+            deferred = state.setdefault("deferred", {})
+            deferred.pop(key, None)
+            deferred[key] = [sha, stamp]
         return finish("busy" if busy else "unavailable", 180 if busy else 1800)
     if not path.exists() or digest(read(path, 16000)) != sha or generation(path) != stamp:
         state["items"][key] = old
         return finish("changed")
+    if state.get("batch"):
+        state["batch"].pop(0)
+    state.get("deferred", {}).pop(key, None)
     step = old.get("step", 0) + 1
-    quiet = answer == history or bool(re.fullmatch("安静[。.!！]?", answer))
+    # Only a complete marker or a separated, explicit no-update statement.
+    quiet = answer == history or bool(re.fullmatch(
+        r"安静(?:\s*[。.!！]|(?:\s*[。.]\s*|[ \t]*\r?\n\s*)"
+        r"(?:没有新证据|暂无补充|没有新增价值)[。.]?)?", answer))
     if not quiet:
         save(note, dict(id=key, source_sha256=sha, generation=stamp, text=answer, step=step,
                         at=datetime.now(timezone.utc).isoformat()))

@@ -231,3 +231,165 @@ def chat(home, actor, system, prompt, max_tokens):
             self.assertEqual(run(self.root, False, None, RuntimeError), "active")
         finally:
             os.umask(previous)
+
+    def test_quiet_review_visibility(self):
+        if __package__:
+            from .test_personal_daily import Daily
+        else:
+            from test_personal_daily import Daily
+        d = Daily()
+        self.addCleanup(d.doCleanups)
+        d.setUp()
+        d.save(d.learn/"config.json",json.dumps({"models":str(self.models)}))
+        run = runpy.run_path(str(self.root/"learn"))["run"]
+        self.state = d.learn/"state.json"
+        note = d.learn/"notes/a.json"
+
+        def visible():
+            query = d.call(dict(op="query",q="反思要点"))
+            brief = d.call(dict(op="brief"))
+            self.assertEqual(query["total"],1)
+            self.assertTrue(any("反思要点" in v["snippet"] for v in brief["items"]))
+            return query,brief
+
+        for i,answer in enumerate(("安静。\n没有新证据。","安静. 暂无补充","安静\n暂无补充。",
+                                   "安静。没有新增价值。","安静 。","安静\n。")):
+            for prior in (0,1,2):
+                with self.subTest(case=i, prior=prior):
+                    d.save(d.learn/"inbox/a.md",f"材料 {i} 版本 {prior}")
+                    for step in range(prior):
+                        self.assertEqual(run(d.learn,True,lambda *a,**kw:f"反思要点 {step}",RuntimeError),"saved")
+                        self.force_due()
+                    if prior:
+                        before = note.read_bytes(),visible()
+                    calls = []
+                    def chat(*args,**kwargs):
+                        calls.append(1)
+                        return answer
+                    self.assertEqual(run(d.learn,True,chat,RuntimeError),"quiet")
+                    if prior:
+                        self.assertEqual((note.read_bytes(),visible()),before)
+                    else:
+                        self.assertFalse(note.exists())
+                    self.force_due()
+                    self.assertEqual(run(d.learn,True,chat,RuntimeError),"idle")
+                    self.assertEqual(calls,[1])
+
+    def test_keep_substantive(self):
+        run = runpy.run_path(str(self.root/"learn"))["run"]
+        for i,answer in enumerate(("安静。还有风险。","安静？","安静。暂无补充？","安静暂无补充",
+                                   "安静 没有新证据。","安静期需复盘。","安静。没有新增价值。但需重测。",
+                                   "安静\n暂无补充。\n另查成本","安静. 暂无补充...","安静。没有新证据支持方案。")):
+            self.put(f"材料{i}")
+            self.assertEqual(run(self.root,True,lambda *a,**kw:answer,RuntimeError),"saved")
+            self.assertEqual(json.loads(self.note.read_text())["text"],answer)
+
+    def test_failed_head_rotation_and_recovery(self):
+        from unittest.mock import patch
+        self.put("材料一")
+        for key in "bcd":
+            path = self.src.with_name(key+".md")
+            path.write_text(key)
+            path.chmod(0o600)
+        calls = []
+        def reply(home, role, system, prompt, **kw):
+            material = json.loads(prompt)["material"]
+            calls.append(material)
+            if len(calls) == 1:
+                return "english"
+            return "正常记录"
+        def tick(now, expected, count):
+            run = runpy.run_path(str(self.root/"learn"))["run"]
+            with patch("time.time", return_value=now):
+                self.assertEqual(run(self.root,True,reply,RuntimeError),expected)
+            self.assertEqual(len(calls),count)
+        tick(100,"unavailable",1)
+        tick(1899,"backoff",1)
+        for i in range(4):
+            tick(1900+i,"saved",i+2)
+        self.assertEqual(calls,["材料一","b","c","d","材料一"])
+        self.assertEqual(len(list((self.root/"notes").glob("*.json"))),4)
+        self.assertEqual(json.loads(self.note.read_text())["step"],1)
+
+    def test_global_failure_busy_idle_and_revision(self):
+        from unittest.mock import patch
+        run = runpy.run_path(str(self.root/"learn"))["run"]
+        calls = []
+        self.put("初版")
+        other = self.src.with_name("b.md")
+        other.write_text("另一件")
+        other.chmod(0o600)
+        def fail(home, role, system, prompt, **kw):
+            calls.append(json.loads(prompt)["material"])
+            raise RuntimeError("本地模型忙，本次让路" if len(calls)==1 else "failed")
+        for now, expected, count in [(10,"busy",1),(189,"backoff",1),(190,"unavailable",2),
+                                     (1989,"backoff",2),(1990,"unavailable",3),
+                                     (3790,"unavailable",4),(5590,"unavailable",5)]:
+            with patch("time.time", return_value=now):
+                self.assertEqual(run(self.root,True,fail,RuntimeError),expected)
+                self.assertEqual(len(calls),count)
+        self.assertEqual(calls,["初版","初版","另一件","初版","另一件"])
+        self.assertEqual(list((self.root/"notes").iterdir()),[])
+        other.write_text("新版")
+        with patch("time.time", return_value=7390), patch.dict(run.__globals__, idle=lambda:False):
+            self.assertEqual(run(self.root,False,fail,RuntimeError),"active")
+            self.assertEqual(len(calls),5)
+            self.assertEqual(run(self.root,True,fail,RuntimeError),"unavailable")
+            self.assertEqual(calls[-1],"新版")
+
+    def test_review_failure_preserves_history(self):
+        from unittest.mock import patch
+        run = runpy.run_path(str(self.root/"learn"))["run"]
+        self.put("复看材料")
+        with patch("time.time", return_value=100):
+            self.assertEqual(run(self.root,True,lambda *a,**kw:"已有反思",RuntimeError),"saved")
+        self.force_due()
+        before = self.note.read_bytes()
+        def review(home, role, system, prompt, **kw):
+            self.assertEqual(json.loads(prompt)["previous"],"已有反思")
+            return "更新反思"
+        with patch("time.time", return_value=101):
+            self.assertEqual(run(self.root,True,lambda *a,**kw:"",RuntimeError),"unavailable")
+        self.assertEqual(self.note.read_bytes(),before)
+        with patch("time.time", return_value=1901):
+            self.assertEqual(run(self.root,True,review,RuntimeError),"saved")
+        self.assertEqual(json.loads(self.note.read_text())["step"],2)
+
+    def test_stream_does_not_displace_batch_or_retry(self):
+        from unittest.mock import patch
+        for prefix in ("0","z"):
+            for bad in ({"a"},{"a","b"}):
+                with self.subTest(prefix=prefix, failures=len(bad)), tempfile.TemporaryDirectory(dir=self.base) as tmp:
+                    root = Path(tmp)
+                    for folder in ("inbox","notes"):
+                        (root/folder).mkdir(mode=0o700)
+                    shutil.copy(self.root/"config.json",root/"config.json")
+                    def offer(key):
+                        path = root/"inbox"/(key+".md")
+                        path.write_text(key)
+                        path.chmod(0o600)
+                    for key in "abcd":
+                        offer(key)
+                    calls = []
+                    def reply(home, role, system, prompt, **kw):
+                        key = json.loads(prompt)["material"]
+                        calls.append(key)
+                        return "invalid" if key in bad and calls.count(key)==1 else "正常"
+                    now = 100
+                    for i in range(12):
+                        if i:
+                            offer(prefix+str(i))
+                        run = runpy.run_path(str(self.root/"learn"))["run"]
+                        with patch("time.time",return_value=now):
+                            status = run(root,True,reply,RuntimeError)
+                            if status=="unavailable":
+                                self.assertEqual(run(root,True,reply,RuntimeError),"backoff")
+                                now += 1800
+                            else:
+                                self.assertEqual(status,"saved")
+                            self.assertEqual(len(calls),i+1)
+                    self.assertEqual(calls[:4],list("abcd"))
+                    for key in "abcd":
+                        self.assertTrue((root/"notes"/(key+".json")).exists())
+                        self.assertEqual(calls.count(key),1+int(key in bad))
+                    self.assertFalse(json.loads((root/"state.json").read_text()).get("deferred"))

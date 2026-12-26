@@ -248,7 +248,15 @@ def dispatch(state, op, req, models):
     check(not item.get("withdrawn"))
     if op=="read":
         check(set(req)=={"id"})
+        reviewed = None
+        if item.get("feedback") is not None:
+            valid_text(item["feedback"])
+            reviewed = item.get("reviewed",False)
+            check(type(reviewed) is bool)
+        else:
+            check("reviewed" not in item)
         return dict(id=key,sha256=item["sha256"],text=item["text"],results=item["results"],
+                    reviewed=reviewed,
                     feedback=item.get("feedback"),handoff=item.get("ticket"),
                     pending="pending" in item,quiet=item.get("quiet",False))
     fields = {"id","sha256","remaining","reserve"}
@@ -259,7 +267,9 @@ def dispatch(state, op, req, models):
             old = tickets[item["ticket"]]
             check(req["thread"]==old["thread"] and req["role"]==old["role"])
         return dict(decision="hold",ticket=item["ticket"],send=False)
-    result = route(item,tickets,req["remaining"],req["reserve"],availability(models),int(time.time()))
+    # Pending already forces hold. A slow probe here can block this item's writeback.
+    free = None if item.get("pending") else availability(models)
+    result = route(item,tickets,req["remaining"],req["reserve"],free,int(time.time()))
     if op=="route" or result["decision"]!="foreground":
         return result
     check(req["authorized"] is True and req["role"] in ROLES)

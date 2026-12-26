@@ -38,6 +38,8 @@ printf '%s\n' '{"op":"read","id":"contrast","revision":1}' | "$ORG/bin/explore"
 
 只对当前原件核实后提交。list 是本地意图目录，显示仍有现行共享页的定位，包含已预留但 B 尚未确认或已撤回的意图。read 才会核对 B 是否可读，results 为空不表示通过。pending 表示在途，quiet 可停止，handoff 只说明已有交接票，feedback 为待核摘要。遇 explore_unavailable 不使用旧缓存。首次投送前在 ORG/data/.explore.json 原子保存来源指纹及投送摘要，不保留原文。若中断，先 read，再按需用完全相同的 offer 恢复；同源不同意图拒绝。B 撤回后原编号不可重用。无新证据不反复改版。
 
+`explore read` 的 `reviewed` 透传同项复看证据。未收到反馈或旧 cycle 没有该字段时为 `null`。有反馈但尚未成功写回（含在途、忙碌、失败）为 `false`。成功写回为 `true`，包括静默和重复答复。非法值拒绝读取。不从 pending、quiet 或结果数推断复看，不表示采纳、审批或保证再调度，不能据此重发。
+
 复看时分开事实、推论、独立反例和下一步，先核实，后决定是否用 bin/wiki put 写本人新页，绝不自动同步。新证据经修订核实后可重新投入。若已安装 C，选择值得试用的现行页，由原角色送以下示例至 bin/improve。后续按 personal_improve.md 由 Manager 核准基线、实际试用和独立测量，角色再复看，不调用 C 也可照常使用本入口。
 
 ```json
@@ -51,7 +53,7 @@ printf '%s\n' '{"op":"read","id":"contrast","revision":1}' | "$ORG/bin/explore"
 
 ## 更换 cycle 或退回旧版
 
-安装器接受当前源码生成的 cycle，以及两个完整正文摘要已固定的历史版本（摘要前缀 62277f66、aa2ccc41，完整值见安装器）。解释器首行须完全匹配。每次生成的 explore 仍只接受安装时的那一个完整可执行文件。
+安装器接受当前源码生成的 cycle，以及五个完整正文摘要已固定的历史版本（摘要前缀 bb5db1af、8d083106、62277f66、aa2ccc41、e133fef4，完整值见安装器）。解释器首行须完全匹配。每次生成的 explore 仍只接受安装时的那一个完整可执行文件。
 
 1. 由原安装者暂停相关入口及调度，核对没有在途或未结操作，保留原程序、权限、回执和账本备份。先在原依赖仍完整时执行上面的 --rollback。
 2. 由获准维护者核验目标版本，在停用状态下按原升级流程替换 HUB/cycle。保留目录位置、权限、配置和账本。不要对已有 HUB 重跑新建安装器。
@@ -62,3 +64,7 @@ printf '%s\n' '{"op":"read","id":"contrast","revision":1}' | "$ORG/bin/explore"
 ```sh
 EXPLORE_BASE_CYCLE="$BASE_MODULE" /usr/bin/python3 -IBS -m unittest discover -s python/tests -p 'test_personal_explore*.py' -v
 ```
+
+### 学习库兼容
+
+安装时除当前源码外，仅兼容上一版 personal_learning.py 完整正文 SHA-256 `bce6210cfac834f5e7a8cb2dbdfafe2d5d559759eba5848f64c48688a2ece6e1`。已安装的 explore 仍绑定安装时的实际库。升级或回退须先在原绑定完好时按原流程撤下 explore，再换库并重新安装核对。不可直接替换已绑定的文件。留在旧库不会获得新版静默判断。

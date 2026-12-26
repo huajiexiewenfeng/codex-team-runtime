@@ -420,3 +420,154 @@ def chat(root,role,system,prompt,max_tokens):
                 self.assertEqual(lock.call_count,1)
         finally:
             os.close(fd)
+
+    def test_pending_decision(self):
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        dispatch=runpy.run_path(str(self.home/"cycle"))["dispatch"]
+        local=Mock()
+        local.health.return_value={r:dict(busy=False) for r in ("ceo","liaison")}
+        ticks=Mock(return_value=999)
+        dispatch.__globals__.update(local=local,time=SimpleNamespace(time=ticks))
+        item=dict(self.offer,sha256="a"*64,pending=uuid4().hex,results=[],deadline=1900)
+        state=dict(items={"demo":item},tickets={"old":{"thread":"prior","role":"ceo"},"done":{"receipt":"x"}})
+        route=dict(id="demo",sha256=item["sha256"],remaining=4,reserve=1)
+        claim=dict(route,role="ceo",authorized=True,thread=str(uuid4()))
+        before=json.dumps(state)
+        for op,req in (("route",route),("claim",claim)):
+            for now in (999,1000,1001):
+                ticks.side_effect=[998,now]
+                self.assertEqual(dispatch(state,op,req,None),
+                                 dict(decision="hold",send=False,available=None,held=1,urgent=now>=1000))
+            ticks.side_effect=None
+            for bad in (dict(req,sha256="wrong"),dict(req,extra=True)):
+                with self.assertRaises(ValueError):
+                    dispatch(state,op,bad,None)
+        self.assertEqual(json.dumps(state),before)
+        item["ticket"]="old"
+        self.assertEqual(dispatch(state,"route",route,None),dict(decision="hold",ticket="old",send=False))
+        with self.assertRaises(ValueError):
+            dispatch(state,"claim",claim,None)
+        del item["ticket"]
+        item["withdrawn"]=True
+        with self.assertRaises(ValueError):
+            dispatch(state,"route",route,None)
+        local.health.assert_not_called()
+        del item["withdrawn"],item["pending"]
+        ticks.return_value=999
+        self.assertEqual(dispatch(state,"route",route,None)["decision"],"local")
+        local.health.assert_called_once()
+
+    def test_pending_overlap(self):
+        import sys
+        from types import SimpleNamespace
+        # The query signals while holding the real ledger lock, or after releasing
+        # it if no probe was needed. The writer waits for this exact boundary.
+        query = """
+import json,runpy,sys,time
+from pathlib import Path
+from types import SimpleNamespace
+root=Path.cwd()
+api=runpy.run_path(str(root/'cycle'))
+def health(_):
+    print('probe',flush=True)
+    time.sleep(float(sys.argv[2]))
+    return {r:dict(busy=False) for r in api['ROLES']}
+api['dispatch'].__globals__.update(local=SimpleNamespace(health=health),
+    storage=SimpleNamespace(read=lambda p,n:p.read_text()))
+with api['ledger'](root) as state:
+    out=api['dispatch'](state,sys.argv[1],json.load(sys.stdin),None)
+print(json.dumps(out),flush=True)
+"""
+        for role in ("ceo","liaison"):
+            for mode,op in (("slow","route"),("slow","claim"),("short","route"),
+                            ("later","claim"),("read","read"),("other","route")):
+                with self.subTest(role=role,mode=mode,op=op):
+                    path=self.home/"state.json"
+                    path.write_text('{"items":{},"tickets":{}}')
+                    refs={k:self.cli("offer",dict(self.offer,id=k,role=role))["sha256"]
+                          for k in ("demo","other")}
+                    key="other" if mode=="other" else "demo"
+                    req=dict(id=key)
+                    if op!="read":
+                        req.update(sha256=refs[key],remaining=2,reserve=1)
+                    if op=="claim":
+                        req.update(role=role,authorized=True,thread=str(uuid4()))
+                    calls=[]
+                    api=runpy.run_path(str(self.home/"cycle"))
+                    def chat(_,reader,*args,**kw):
+                        calls.append(reader)
+                        p=subprocess.Popen([sys.executable,"-IBS","-c",query,op,
+                                            ".08" if mode=="short" else ".45"],
+                                           cwd=self.home,env=self.env,stdin=subprocess.PIPE,
+                                           stdout=subprocess.PIPE,text=True)
+                        children.append(p)
+                        p.stdin.write(json.dumps(req))
+                        p.stdin.close()
+                        first=p.stdout.readline().strip()
+                        replies.append(first)
+                        if first=="probe" and mode=="later":
+                            p.wait(timeout=4)
+                        return "有效答复"
+                    children,replies=[],[]
+                    local=SimpleNamespace(chat=chat,health=lambda _: {r:dict(busy=False) for r in api["ROLES"]})
+                    storage=SimpleNamespace(read=lambda p,n:p.read_text(),save=lambda p,s:p.write_text(json.dumps(s)))
+                    api["once"].__globals__.update(local=local,storage=storage)
+                    try:
+                        status=api["once"](self.home,None,True)["status"]
+                    except BlockingIOError:
+                        status="locked"
+                    finally:
+                        for p in children:
+                            with p:
+                                replies.extend(p.stdout.read().splitlines())
+                            self.assertEqual(p.returncode,0)
+                    self.assertEqual(calls,[role])
+                    state=json.loads(path.read_text())
+                    self.assertFalse(state["tickets"])
+                    target=state["items"]["demo"]
+                    self.assertEqual(status,"locked" if mode=="other" else "saved")
+                    self.assertEqual(len(target["results"]),int(mode!="other"))
+                    self.assertEqual("pending" in target,mode=="other")
+                    self.assertEqual(replies.count("probe"),int(mode=="other"))
+                    out=json.loads(replies[-1])
+                    if op!="read":
+                        self.assertEqual(out["decision"],"local" if mode=="other" else "hold")
+                        self.assertFalse(out["send"])
+
+    def test_review_evidence(self):
+        from types import SimpleNamespace
+        api=runpy.run_path(str(self.home/"cycle"))
+        once, dispatch=api["once"],api["dispatch"]
+        path=self.home/"state.json"
+        store=SimpleNamespace(read=lambda p,size:p.read_text(),
+                              save=lambda p,obj:p.write_text(json.dumps(obj)))
+        def chat(*args,**kwargs):
+            if mode=="failed":
+                raise RuntimeError()
+            if mode=="busy":
+                raise RuntimeError("本地模型忙，本次让路")
+            return mode
+        local=SimpleNamespace(chat=chat,health=lambda *_:{r:dict(busy=False) for r in api["ROLES"]})
+        once.__globals__.update(storage=store,local=local)
+        def view():
+            before=path.read_bytes()
+            state=json.loads(before)
+            result=dispatch(state,"read",dict(id="demo"),None)
+            self.assertEqual(state,json.loads(before))
+            return result
+        for mode,want in (("安静",True),("重复",True),("新意见",True),("busy",False),("failed",False)):
+            with self.subTest(mode=mode):
+                item=dict(self.offer,sha256="f"*64,at=1,feedback="反例",
+                          results=[dict(text="重复",role="ceo",at=1)])
+                path.write_text(json.dumps(dict(items=dict(demo=item),tickets={})))
+                once(self.home,None,True)
+                self.assertIs(view()["reviewed"],want)
+                self.assertIs(view()["quiet"],mode in ("安静","重复"))
+        item.update(pending="inflight")
+        path.write_text(json.dumps(dict(items=dict(demo=item),tickets={})))
+        self.assertIs(view()["reviewed"],False)
+        for value in (0,1,"true",None):
+            item.update(reviewed=value)
+            path.write_text(json.dumps(dict(items=dict(demo=item),tickets={})))
+            self.assertRaises(ValueError,view)
