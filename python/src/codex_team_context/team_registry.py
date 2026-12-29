@@ -180,6 +180,20 @@ class TeamRegistry:
         from .runtime_link import trusted_paths
         return trusted_paths(self.node_executable, self.runtime_root)
 
+    @staticmethod
+    def _inspect_read(node: Path, root: Path, team: dict[str, Any], state: dict[str, Any]) -> None:
+        from .runtime_link import invoke_adapter
+
+        proof = invoke_adapter(node, root, {
+            "action": "inspect_read", "state": state, "statePath": team["runtime"]["statePath"],
+        })
+        expected = {"teamId": team["id"], "version": state.get("version"),
+                    "phase": (state.get("registry") or {}).get("phase")}
+        if (not isinstance(proof, dict) or proof != expected
+                or type(proof["version"]) is not int or type(expected["version"]) is not int
+                or type(proof["teamId"]) is not str or type(proof["phase"]) is not str):
+            _fail("RUNTIME_FAILED", "Linked inspection receipt mismatch")
+
     def read(self, host_id: str, thread_id: str) -> dict[str, Any] | None:
         host_id, thread_id = _caller(host_id, thread_id)
         registry = self._validated(self._store.read())
@@ -189,12 +203,10 @@ class TeamRegistry:
         team, member = located
         runtime_phase: str | None = None
         if "runtime" in team:
-            from .runtime_link import invoke_adapter, read_state
+            from .runtime_link import read_state
             node, root = self._trusted_runtime()
             _, state = read_state(Path(team["runtime"]["statePath"]))
-            proof = invoke_adapter(node, root, {"action": "inspect_read", "state": state, "statePath": team["runtime"]["statePath"]})
-            if proof != {"teamId": team["id"], "version": state.get("version"), "phase": (state.get("registry") or {}).get("phase")}:
-                _fail("RUNTIME_FAILED", "Linked inspection receipt mismatch")
+            self._inspect_read(node, root, team, state)
             self._validate_link_state(registry, team, state)
             runtime_phase = state["registry"]["phase"]
         capsule = self._capsule(registry, team, member, runtime_phase=runtime_phase)
@@ -316,7 +328,10 @@ class TeamRegistry:
             state_path = Path(runtime["statePath"])
             with state_locked(state_path):
                 _, state = read_state(state_path)
-                invoke_adapter(node, root, {"action": "inspect", "state": state, "statePath": str(state_path)})
+                if action == "pool_status":
+                    self._inspect_read(node, root, linked_team, state)
+                else:
+                    invoke_adapter(node, root, {"action": "inspect", "state": state, "statePath": str(state_path)})
                 self._validate_link_state(registry, linked_team, state)
                 if state["registry"]["phase"] != "active":
                     _fail("MIGRATION_PENDING", "Linked state is still prepared")
