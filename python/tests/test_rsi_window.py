@@ -368,3 +368,85 @@ class Integration(unittest.TestCase):
                 c=self.view()['windowCoverage']
                 self.assertEqual((c['counts']['closed'],c['rejected']),
                                  (5,0) if len(rows)==32 else (4,1))
+
+    def quiet_with_notes(self):
+        class Notes(writer.WindowTest):
+            def send(t,cfg,role,text,left):
+                event=Path(text.split()[-1])
+                t.advance=event.name=="03" and role=="ceo"
+                if not t.advance:
+                    note=event/(role+".md")
+                    note.write_text("synthetic-private-note")
+                    note.chmod(0o600)
+                return super().send(cfg,role,text,left)
+        t=Notes()
+        t.setUp()
+        self.addCleanup(t.doCleanups)
+        t.expired()
+        self.assertEqual(t.sent[:4],[("01","ceo"),("02","liaison"),("03","ceo"),("03","liaison")])
+        self.assertFalse(any(role=="manager" for _,role in t.sent))
+        self.cfg=t.project/"board.json"
+        reg=t.project/"registry.json"
+        old.put(reg,teams=[dict(id="demo",name="Demo")])
+        old.put(self.cfg,runtimeTeam="demo",registry=str(reg),port=18999,window=str(t.root))
+        return t.events
+
+    def test_quiet_notes(self):
+        events=self.quiet_with_notes()
+        for seq,role in (("01","ceo"),("02","liaison"),("03","liaison")):
+            p=events/seq
+            proof=json.loads((p/(role+"-verified.json")).read_bytes())
+            self.assertIs(proof["advance"],False)
+            self.assertIsNone(proof["evidence"])
+            self.assertEqual(json.loads((p/"finished.json").read_bytes())["status"],"quiet")
+        view=self.view()
+        self.assertNotIn("synthetic-private-note",str(view))
+        self.assertNotIn(str(events),str(view))
+        self.assertEqual(view["observations"],dict(scans=5,localComplete=5,first=5,closed=0))
+        p=events/"01"
+        (p/"finished.json").unlink()
+        c=self.view()["windowCoverage"]
+        self.assertEqual((c["unfinished"],c["counts"]["first"],c["counts"]["closed"]),(1,5,0))
+        (p/"ceo-verified.json").unlink()
+        c=self.view()["windowCoverage"]
+        self.assertEqual((c["unfinished"],c["counts"]["first"],c["rejected"]),(1,4,0))
+
+    def test_quiet_note_guards(self):
+        import os
+        events=self.quiet_with_notes()
+        p=events/"01"
+        note=p/"ceo.md"
+        def rejected():
+            c=self.view()["windowCoverage"]
+            self.assertEqual((c["rejected"],c["counts"]["first"],c["counts"]["closed"]),(1,4,0))
+        for content in (b"",b" \n",bytes([255]),b"x"*8193):
+            note.write_bytes(content)
+            rejected()
+        note.write_bytes(b"x"*8192)
+        self.assertEqual(self.view()["windowCoverage"]["rejected"],0)
+        note.chmod(0o644)
+        rejected()
+        note.chmod(0o600)
+        peer=events.parent/"peer"
+        note.rename(peer)
+        note.symlink_to(peer)
+        rejected()
+        note.unlink()
+        os.link(peer,note)
+        rejected()
+        peer.unlink()
+        for name in ("unknown.md","liaison.md","closed.json"):
+            extra=p/name
+            extra.write_text("extra")
+            rejected()
+            extra.unlink()
+        for f,field,value in [(p/"ceo-verified.json","evidence",old.sha(note.read_bytes())),
+                              (p/"ceo-verified.json","advance",True),
+                              (p/"ceo-verified.json","receipt","0"*64),
+                              (p/"finished.json","status","closed")]:
+            raw=f.read_bytes()
+            old.put(f,**dict(json.loads(raw),**{field:value}))
+            rejected()
+            f.write_bytes(raw)
+        (events/"03/ceo.md").write_text("changed")
+        rejected()

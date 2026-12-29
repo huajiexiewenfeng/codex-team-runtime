@@ -534,7 +534,8 @@ def _relay(p,scan,first,digest,at,counts,window,names):
             return set(turns.values())
         ack=obj(p/(role+".json"))
         require(set(ack)=={"event","next"} and ack["event"]==p.name and type(ack["next"]) is bool)
-        require(ack["next"] is (note in used))
+        # A quiet role may leave a private note, but only advancement binds it.
+        require(not ack["next"] or note in used)
         if not take(role+"-verified.json"):
             return set(turns.values())
         proof=verified(p,role,tx)
@@ -546,7 +547,7 @@ def _relay(p,scan,first,digest,at,counts,window,names):
         if proof["advance"]:
             require(note in used and proof["evidence"]==_sha(raw))
         else:
-            require(proof["evidence"] is None and note not in used)
+            require(proof["evidence"] is None)
         if role==first:
             counts["first"]+=1
         if not proof["advance"]:
