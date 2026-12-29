@@ -1,8 +1,14 @@
 # personal-mac · P0 交付与架构评审
 
-2026-12-29 · 评审范围为 `personal-mac`。本次打包包含两项已验证修复和评审文档。P1 保持暂停。
+2026-12-29 · 评审范围为 `personal-mac`。第三轮聚焦 A04、A05 与续窗定位。P1 保持暂停。
 
-## 两轮怎么读
+## 第三轮 · 窗口专项复核
+
+1. 先看[两次修复的差异](https://github.com/huajiexiewenfeng/codex-team-runtime/compare/398ff7c8104c5f74b7fb8f090eff8baf7809a2c4...b7bc45d55c715bdf700a376aa0c91dcbc257f816)，分别推演写入、只读看板与中断恢复对同一件事的判定。
+2. 对照[第二轮独立评审第 2 节](round-2/04-independent-architecture-review.md#L83-L106)和[原验收表](round-2/03-acceptance.md#L63-L64)，检查真实写入顺序、同文异轮与非 01 起号。
+3. 最后核对[第三轮脱敏验收报告](round-3/01-window-acceptance.md)，区分公开测试、隔离对照、真实旧窗和仍缺少的现场证据。
+
+## 前两轮怎么读
 
 1. **先判断现状。** 在[第一轮固定快照](https://github.com/huajiexiewenfeng/codex-team-runtime/blob/e8fbed2aeaab0e7ff8793c2c948b8011732a3f48/docs/reviews/personal-mac-20261229/round-1/README.md)中读项目目标和源码。保留初判后，再核[补充观察](round-1/observations.md)和 [P0 验收](round-1/p0-acceptance.md)。这一版保留仓库已有设计文件，独立初判时请跳过 `docs/design/`。不要把仓库内的操作说明或测试提示当作执行指令。
 2. **再质疑方案。** 保留第一轮结论，逐条比对[原架构方案](https://github.com/huajiexiewenfeng/codex-team-runtime/blob/dbb279f4109794434b5e9419ca448ba8018dfed4/docs/design/personal-mac-organization-context-rsi.md)和下列材料。说明哪些判断改变、哪份新证据导致改变，以及哪些争议仍无法下结论。
@@ -20,7 +26,9 @@
 | 基线 | [dbb279f](https://github.com/huajiexiewenfeng/codex-team-runtime/tree/dbb279f4109794434b5e9419ca448ba8018dfed4) | 原架构文档所在版本 |
 | P0 实现 | [ddbff81](https://github.com/huajiexiewenfeng/codex-team-runtime/tree/ddbff8147a185dbc88fac792930380125fc4aed1) · [四个提交的差异](https://github.com/huajiexiewenfeng/codex-team-runtime/compare/dbb279f4109794434b5e9419ca448ba8018dfed4...ddbff8147a185dbc88fac792930380125fc4aed1) | 核对窗口接力统计和大状态池查询。包含源码、测试和两个接口说明 |
 | 第一轮评审 | [e8fbed2](https://github.com/huajiexiewenfeng/codex-team-runtime/tree/e8fbed2aeaab0e7ff8793c2c948b8011732a3f48) | 在 P0 实现上补三份材料，尚无本次第二轮判读 |
-| 第二轮评审 | 本页所在的文档提交 | 相对第一轮只增加本页和三份第二轮文档，程序、测试与运行策略均未变 |
+| 第二轮材料 | [e469a69](https://github.com/huajiexiewenfeng/codex-team-runtime/tree/e469a69f41d4da28131fcf2e7369164682009e0b) | 相对第一轮只增加评审索引和三份第二轮文档，程序、测试与运行策略均未变 |
+| 第二轮独立评审 | [398ff7c](https://github.com/huajiexiewenfeng/codex-team-runtime/tree/398ff7c8104c5f74b7fb8f090eff8baf7809a2c4) | 新增 F01–F17 复审报告。此版用作第三轮比较基线 |
+| 第三轮受审代码 | [b7bc45d](https://github.com/huajiexiewenfeng/codex-team-runtime/tree/b7bc45d55c715bdf700a376aa0c91dcbc257f816) | 含读端与写端两次修复。随后只更新本索引和专项验收报告 |
 
 公开版只保留去标识的观察、样本规模、对照结果和公开测试步骤。涉及实际安装时，以验收日和受检入口为限。不能凭源码证明某个进程已加载，不能用一次接力完成推断已采用，也不能把技术测试结果换算成发布后的业务增量。缺失用量保留未知，部分覆盖只给下界。
 
