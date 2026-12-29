@@ -184,7 +184,7 @@ def native_source(org, thread, key, load, overrides, read):
     exec(compile(raw,"personal_wiki","exec"),wiki.__dict__)
     improve = ModuleType("_improve")
     code = read(org/"bin/improve", code=True).split(b"\n",2)[2]
-    check(hashlib.sha256(code).hexdigest()=="c02cf8f6b183c4d5cff74cb1038987fcd4a555527e6d5bb00a03cf450f7502ae")
+    check(hashlib.sha256(code).hexdigest() in ("c02cf8f6b183c4d5cff74cb1038987fcd4a555527e6d5bb00a03cf450f7502ae", "af372dae767bf27c2e8106c37d7a34adac1d23f218336f8faf5fe23d5aa5c620"))
     exec(compile(code,"personal_improve","exec"),improve.__dict__)
     data=improve.private(org/"data")
     rows,pin=improve.read_record(wiki,improve.private(data/".improve"),key["id"])

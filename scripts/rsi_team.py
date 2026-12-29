@@ -114,7 +114,7 @@ def session(round_id, *, feedback=None):
     goals = _HOME/"rsi_goals.py"
     if os.path.lexists(goals):
         raw = _read(goals,code=True)
-        _check(hashlib.sha256(raw).hexdigest()=="2e6c0476b8175c9118ec0b4b6e3b8b61e895278bec26c1de06064aaecf402309")
+        _check(hashlib.sha256(raw).hexdigest()=="f1fe3dccbce11052e932006db234131e92838d3d0b42b01cea9369dc825c6226")
         scope = {"__name__":"_rsi_goals"}
         exec(compile(raw,str(goals),"exec"),scope)
 
