@@ -375,8 +375,13 @@ def _window(root):
     if "window" not in once:
         require(set(once)=={"pins","at","tick"})
     else:
-        require(set(once)=={"window","pins","at","tick"} and type(once["window"]) is int
-                and once["window"]==1)
+        version=once["window"]
+        require(type(version) is int and version in (1,2))
+        fields={"window","pins","at","tick"}
+        if version==2:
+            fields.add("firstSeq")
+            require(type(once["firstSeq"]) is int and 1<=once["firstSeq"]<=288)
+        require(set(once)==fields)
     require(number(once["at"])>0 and number(once["tick"])>=0)
     pins=obj(root/"pins.json")
     require(set(pins)=={"night","personal_scout.py","local_models.py","config.json"})
@@ -428,10 +433,20 @@ def _window(root):
     start,end=(datetime.fromisoformat(stamp(cfg[k]).replace("Z","+00:00")).timestamp()
                for k in ("start","end"))
     require(0<end-start<=86400 and start<=once["at"]<end)
-    return (cfg,once,end),288,(stamp(cfg["start"]),stamp(cfg["end"]))
+    # Read once per snapshot. Only recovered proofs depend on a readable exit.
+    exit_record=None
+    if once["window"]==2 and os.path.lexists(root/"exit.json"):
+        try:
+            raw=read(root/"exit.json")
+            record=json.loads(raw.decode(),object_pairs_hook=imp.unique)
+            require(type(record) is dict)
+            exit_record=(_sha(raw),record)
+        except ERRORS:
+            pass
+    return (cfg,once,end,exit_record),288,(stamp(cfg["start"]),stamp(cfg["end"]))
 
 
-def _native_chain(proof,scan,intents,turns,messages,targets,deadline,finished):
+def _native_chain(proof,scan,intents,turns,messages,targets,deadline,finished,tail_at,anchor):
     require(set(proof)=={"idle","turns","busy","matched","chain","messages"}
             and proof["idle"] is True and proof["messages"]==messages)
     _position(proof)
@@ -443,7 +458,9 @@ def _native_chain(proof,scan,intents,turns,messages,targets,deadline,finished):
     require(set(hits)==set(messages) and len(set(messages.values()))==len(messages))
     manager_start=next((x["startedAt"] for x in proof["chain"]["manager"]
                         if x["turn"]==hits["manager"]),None)
-    require(manager_start is not None)
+    require(0<number(manager_start)<=tail_at)
+    if anchor is not None:
+        require(hits["manager"]==anchor["turn"] and manager_start==anchor["startedAt"])
     for role,rows in proof["chain"].items():
         require(type(rows) is list and 1<=len(rows)<=32 and rows[0]["turn"]==scan["turns"][role])
         # An active head is not the completed anchor returned by _view.
@@ -499,8 +516,28 @@ def _native_chain(proof,scan,intents,turns,messages,targets,deadline,finished):
     return set(hits.values())
 
 
+def _check_recovery(binding,exit_record,seq,tail_hash,anchor_hash,tail,once,deadline,finished):
+    if binding is None:
+        # An ordinary window exit does not attest to individual completed events.
+        if exit_record:
+            end=exit_record[1]
+            require(not (end.get("status")=="read_unavailable" and end.get("tail")==tail_hash))
+        return
+    require(exit_record and _hash(binding)==exit_record[0])
+    end=exit_record[1]
+    require(set(end)=={"status","stage","seq","tail","managerAnchor","at","tick"}
+            and end["status"]=="read_unavailable" and end["stage"]=="closed_proof"
+            and type(end["seq"]) is int and end["seq"]==seq and end["tail"]==tail_hash
+            and end["managerAnchor"] in (None,anchor_hash))
+    at=_ordered(end,tail["at"])
+    tick=number(end["tick"])
+    base=once["at"]-once["tick"]
+    require(tick>=tail["tick"] and abs(at-tick-base)<5 and max(at,tick+base)<deadline
+            and (finished is None or at<=finished))
+
+
 def _relay(p,scan,first,digest,at,counts,window,names):
-    cfg,once,deadline=window
+    cfg,once,deadline,exit_record=window
     roles=["ceo","liaison","manager"] if first=="ceo" else ["liaison","manager"]
     templates=dict(ceo=cfg["message"],manager=cfg["manager_message"],
                    liaison=cfg["liaison_message"] if first=="ceo" else cfg["day"]["liaison_first"])
@@ -521,8 +558,11 @@ def _relay(p,scan,first,digest,at,counts,window,names):
         require(request["target"]==targets[role] and request["message"]==messages[role])
         require(all(request["turns"][r]!=intents[r]["turns"][r] for r in turns))
         intents[role]=request
-        if not take(role+"-transport.json"):
-            return set(turns.values())
+        # The recipient may write its own note and receipt before queue returns.
+        require(request["at"]<deadline)
+        if tx is not None:
+            require(tx<deadline)
+            used.add(role+"-transport.json")
         if role=="manager":
             break
         note=role+".md"
@@ -536,6 +576,9 @@ def _relay(p,scan,first,digest,at,counts,window,names):
         require(set(ack)=={"event","next"} and ack["event"]==p.name and type(ack["next"]) is bool)
         # A quiet role may leave a private note, but only advancement binds it.
         require(not ack["next"] or note in used)
+        if tx is None:
+            require(names==used)
+            return set(turns.values())
         if not take(role+"-verified.json"):
             return set(turns.values())
         proof=verified(p,role,tx)
@@ -543,6 +586,7 @@ def _relay(p,scan,first,digest,at,counts,window,names):
                 and _hash(proof["turn"]) not in request["turns"].values()
                 and proof["turn"] not in turns.values())
         at=proof["at"]
+        require(at<deadline)
         turns[role]=proof["turn"]
         if proof["advance"]:
             require(note in used and proof["evidence"]==_sha(raw))
@@ -560,6 +604,9 @@ def _relay(p,scan,first,digest,at,counts,window,names):
         return set(turns.values())
     ack=obj(p/"closed.json")
     require(set(ack)=={"event","closed"} and ack["event"]==p.name and ack["closed"] is True)
+    if tx is None:
+        require(names==used)
+        return set(turns.values())
     files={k:_sha(read(p/k)) for k in used}
     if not take("tail.json"):
         return set(turns.values())
@@ -570,15 +617,32 @@ def _relay(p,scan,first,digest,at,counts,window,names):
             and abs(number(tail["at"])-tail["tick"]-once["at"]+once["tick"])<5)
     at=_ordered(tail,tx)
     require(max(at,tail["tick"]+once["at"]-once["tick"])<deadline)
+    anchor=None
+    if once["window"]==2:
+        if not take("manager-anchor.json"):
+            return set(turns.values())
+        tail_hash=_sha(read(p/"tail.json"))
+        anchor=obj(p/"manager-anchor.json")
+        require(set(anchor)=={"event","tail","turn","startedAt"} and anchor["event"]==p.name
+                and anchor["tail"]==tail_hash
+                and int(request["at"])<=number(anchor["startedAt"])<=at
+                and _hash(anchor["turn"]) not in turns.values()
+                and all(anchor["turn"] not in cut["turns"].values() for cut in [scan,*intents.values()]))
     if not take("resume-proof.json"):
-        return set(turns.values())
+        return set(turns.values()) | ({anchor["turn"]} if anchor else set())
+    proof=obj(p/"resume-proof.json")
     finished=None
     if take("finished.json"):
         finish=obj(p/"finished.json")
         require(names==used and finish["status"]=="closed")
         finished=_ordered(finish,at)
         counts["closed"]+=1
-    return _native_chain(obj(p/"resume-proof.json"),scan,intents,turns,messages,targets,deadline,finished)
+    if anchor:
+        anchor_hash=_sha(read(p/"manager-anchor.json"))
+        require(proof.pop("managerAnchor")==anchor_hash)
+        _check_recovery(proof.pop("recoveryExit"),exit_record,int(p.name),tail_hash,
+                        anchor_hash,tail,once,deadline,finished)
+    return _native_chain(proof,scan,intents,turns,messages,targets,deadline,finished,at,anchor)
 
 
 def _single(p,scan,n,counts,window):
@@ -706,7 +770,7 @@ def _single(p,scan,n,counts,window):
 
 
 def _legacy_notes(p):
-    require(not os.path.lexists(p/"tail.json"))
+    require(not os.path.lexists(p/"tail.json") and not os.path.lexists(p/"manager-anchor.json"))
     for role in ("ceo","liaison"):
         note=p/(role+".md")
         if os.path.lexists(note):
@@ -766,7 +830,7 @@ def _coverage(root):
     marker=_revision(root)
     window,limit,period=_window(root)
     counts=dict(scans=0,localComplete=0,first=0,closed=0)
-    info=dict(alias="configured",protocol="window-1" if window else "legacy",
+    info=dict(alias="configured",protocol="window-"+str(window[1]["window"]) if window else "legacy",
               limit=limit,counts=counts,found=0,rejected=0,unsupported=0,pending=0,
               gaps=0,noSend=0,oldLocal=0,start=None,end=None,lastAt=None)
     if period:
@@ -774,15 +838,16 @@ def _coverage(root):
     listing=_revision(events)
     accepted=[]
     slots=defaultdict(list)
+    first=window[1].get("firstSeq") if window else None
     for name in listing:
         path=events/name
-        if re.fullmatch("[0-9]{1,6}",path.name) and 1<=int(path.name)<=limit:
+        if re.fullmatch("[0-9]{1,6}",path.name) and (first or 1)<=int(path.name)<=limit:
             slots[int(path.name)].append(path)
         else:
             info["unsupported"]+=1
     info["found"]=sum(map(len,slots.values()))+info["unsupported"]
     if slots:
-        info.update(start=min(slots),end=max(slots),gaps=max(slots)-min(slots)+1-len(slots))
+        info.update(start=first or min(slots),end=max(slots))
     seen=set()
     last=None
     # Compare UTC instants, not ISO strings with variable fractional precision.
@@ -791,7 +856,8 @@ def _coverage(root):
         datetime.fromisoformat(info["untilAt"].replace("Z","+00:00")))
     info["unfinished"]=0
     info["notSentReasons"]={}
-    info["missing"]=[i for i in range(min(slots),max(slots)) if i not in slots] if slots else []
+    info["missing"]=[i for i in range(info["start"],max(slots)) if i not in slots] if slots else []
+    info["gaps"]=len(info["missing"])
     for n,paths in sorted(slots.items()):
         if len(paths)!=1 or paths[0].name!=f"{n:02d}":
             info["rejected"]+=len(paths)
@@ -858,6 +924,8 @@ def _coverage(root):
         info["lastAt"]=at
     require(listing.keys()==_revision(events).keys())
     final=_revision(root)
+    if first is not None:
+        require(marker.get("exit.json")==final.get("exit.json"))
     require(all(marker.get(k)==final.get(k) for k in
                 ("once.json","config.json","pins.json","night","personal_scout.py","local_models.py")))
     info["partial"]=any(info[k] for k in ("rejected","unsupported","gaps","pending","unfinished"))

@@ -680,7 +680,7 @@ function displayPane(reset=true) {
     const range=w?.start==null?"空窗口":`编号 ${fmt(w.start)}–${fmt(w.end)}`;
     const period=w?.fromAt?`${date(w.fromAt)} 至 ${date(w.untilAt)}`:"历史窗口，来源时段未声明";
     const coverage=w?.counts&&!w.unavailable?`
-      <p>仅当前绑定窗口 · ${w.protocol==="window-1"?"五字段接力":"历史协议"} · ${range}（上限 ${fmt(w.limit)}）</p>
+      <p>仅当前绑定窗口 · ${w.protocol==="window-2"?"五字段接力 v2 · 核原轮":w.protocol==="window-1"?"五字段接力 v1 · 无原轮锚":"历史协议"} · ${range}（上限 ${fmt(w.limit)}）</p>
       <p>${period}。最近核实扫描 ${w.lastAt?date(new Date(w.lastAt*1000).toISOString()):"无"}。</p>
       <p>${w.partial?"覆盖不全":"当前覆盖"} · 已核扫描 ${fmt(o.scans)} / 发现 ${fmt(w.found)}。
       缺号 ${fmt(w.gaps)}，待完成 ${fmt(w.pending)}，未闭合 ${fmt(w.unfinished)}，

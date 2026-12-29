@@ -93,11 +93,15 @@ class Integration(unittest.TestCase):
         old.put(f,**row)
         self.assertEqual(self.view()['windowCoverage']['rejected'],1)
         marker=self.t.root/'once.json'
-        old.put(marker,**dict(json.loads(marker.read_bytes()),window=2))
-        self.assertTrue(self.view()['windowCoverage']['unavailable'])
+        once=json.loads(marker.read_bytes())
+        once.pop('firstSeq',None)
+        for version in (2,9):
+            old.put(marker,**dict(once,window=version))
+            self.assertTrue(self.view()['windowCoverage']['unavailable'])
 
     def test_boundaries(self):
         self.run_window('test_direct')
+        self.protocol(1)
         for i,n in enumerate((192,193,288,289),1):
             p=self.t.events/str(n)
             (self.t.events/f'{i:02d}').rename(p)
@@ -119,6 +123,8 @@ class Integration(unittest.TestCase):
             order.extend(r+x for x in ('-intent.json','-transport.json','.md','.json','-verified.json'))
         order+=['manager-intent.json','manager-transport.json','closed.json','tail.json',
                 'resume-proof.json','finished.json']
+        if (p/'manager-anchor.json').exists():
+            order.insert(order.index('resume-proof.json'),'manager-anchor.json')
         for name in reversed(order):
             (p/name).unlink()
             c=self.view()['windowCoverage']
@@ -495,3 +501,297 @@ class Integration(unittest.TestCase):
         self.assertNotIn('fromAt',c)
         self.assertEqual((c['limit'],c['pending'],c['unfinished']),(192,1,0))
         self.assertEqual(t.sent,['liaison'])
+
+    def test_inflight(self):
+        observed=[]
+        class Pause(writer.WindowTest):
+            def send(t,cfg,role,text,left):
+                result=super().send(cfg,role,text,left)
+                p=Path(text.split()[-1])
+                if p.name=='01':
+                    c=board._coverage(t.root)
+                    observed.append((role,c['rejected'],c['pending'],c['counts']['first'],c['counts']['closed']))
+                    f=p/('closed.json' if role=='manager' else role+'.json')
+                    raw=f.read_bytes()
+                    old.put(f,**dict(json.loads(raw),event='02'))
+                    self.assertEqual(board._coverage(t.root)['rejected'],1)
+                    old.put(f,event=p.name,**({'closed':False} if role=='manager' else {'next':1}))
+                    self.assertEqual(board._coverage(t.root)['rejected'],1)
+                    f.write_bytes(raw)
+                    other=p/'worker.json'
+                    old.put(other,event=p.name,next=False)
+                    self.assertEqual(board._coverage(t.root)['rejected'],1)
+                    other.unlink()
+                    extra=p/('tail.json' if role=='manager' else role+'-verified.json')
+                    old.put(extra)
+                    self.assertEqual(board._coverage(t.root)['rejected'],1)
+                    extra.unlink()
+                    if role!='manager':
+                        f.unlink()
+                        observed.append((role+'-note',board._coverage(t.root)['rejected']))
+                        f.write_bytes(raw)
+                        f.chmod(0o600)
+                return result
+        t=Pause()
+        t.setUp()
+        self.addCleanup(t.doCleanups)
+        t.outage=7
+        with writer.patch.object(board.wiki,'now',return_value=t.cfg['start']):
+            t.expired()
+        self.assertEqual(board._coverage(t.root)['counts']['closed'],5)
+        self.assertEqual(observed,[('ceo',0,1,0,0),('ceo-note',0),('liaison',0,1,1,0),
+                                   ('liaison-note',0),('manager',0,1,1,0)])
+
+    def protocol(self,version,first=1):
+        marker=self.t.root/'once.json'
+        once=json.loads(marker.read_bytes())
+        once.pop('firstSeq',None)
+        if version==2:
+            once['firstSeq']=first
+        digest=old.put(marker,**dict(once,window=version))
+        for p in self.t.events.iterdir():
+            if not (p/'tail.json').exists():
+                continue
+            tail=p/'tail.json'
+            bound=old.put(tail,**dict(json.loads(tail.read_bytes()),once=digest))
+            f=p/'resume-proof.json'
+            proof=json.loads(f.read_bytes())
+            anchor=p/'manager-anchor.json'
+            if version==2:
+                row=next(r for r in proof['chain']['manager'] if r['turn']==proof['matched']['manager'])
+                proof['recoveryExit']=None
+                proof['managerAnchor']=old.put(anchor,event=p.name,tail=bound,turn=row['turn'],
+                                               startedAt=row['startedAt'])
+            else:
+                anchor.unlink(missing_ok=True)
+                proof.pop('managerAnchor',None)
+                proof.pop('recoveryExit',None)
+            old.put(f,**proof)
+
+    def test_tail_clock(self):
+        self.run_window('test_full')
+        p=self.t.events/'01'
+        f=p/'resume-proof.json'
+        tail=json.loads((p/'tail.json').read_bytes())['at']
+        old.put(p/'finished.json',status='closed',at=tail+10)
+        for version in (1,2):
+            self.protocol(version)
+            original=f.read_bytes()
+            for offset in (0,1,5):
+                with self.subTest(version=version,offset=offset):
+                    proof=json.loads(original)
+                    row=proof['chain']['manager'][-1]
+                    row.update(startedAt=tail+offset,completedAt=tail+5)
+                    old.put(f,**proof)
+                    c=self.view()['windowCoverage']
+                    self.assertEqual((c['counts']['closed'],c['rejected']),(4,1) if offset else (5,0))
+            f.write_bytes(original)
+
+    def test_bound_manager(self):
+        self.run_window('test_full')
+        p=self.t.events/'01'
+        tail=json.loads((p/'tail.json').read_bytes())
+        # Leave room for a different, still timely start. Only the anchor distinguishes it.
+        old.put(p/'tail.json',**dict(tail,at=tail['at']+2,tick=tail['tick']+2))
+        old.put(p/'finished.json',status='closed',at=tail['at']+10)
+        self.protocol(2)
+        f=p/'resume-proof.json'
+        a=p/'manager-anchor.json'
+        raw=a.read_bytes()
+        original=f.read_bytes()
+        def check(closed,rejected):
+            c=self.view()['windowCoverage']
+            self.assertEqual((c['protocol'],c['counts']['closed'],c['rejected']),
+                             ('window-2',closed,rejected))
+        check(5,0)
+        for change in ('turn','time','duplicate','missing','digest','absent','event','tail','extra','late'):
+            with self.subTest(change=change):
+                proof=json.loads(original)
+                rows=proof['chain']['manager']
+                row=rows[-1]
+                if change=='turn':
+                    row['turn']=proof['matched']['manager']=proof['turns']['manager']='b'*64
+                elif change=='time':
+                    row.update(startedAt=tail['at']+1,completedAt=tail['at']+1)
+                elif change=='duplicate':
+                    rows.append(dict(row,turn='d'*64))
+                    proof['turns']['manager']='d'*64
+                elif change=='missing':
+                    del proof['managerAnchor']
+                elif change=='digest':
+                    a.write_bytes(raw+b' ')
+                elif change=='absent':
+                    a.unlink()
+                else:
+                    anchor=json.loads(raw)
+                    if change=='late':
+                        anchor['startedAt']=tail['at']+3
+                        row.update(startedAt=tail['at']+3,completedAt=tail['at']+3)
+                    else:
+                        anchor[change]='f'*64
+                    proof['managerAnchor']=old.put(a,**anchor)
+                old.put(f,**proof)
+                check(4,1)
+                a.write_bytes(raw)
+                a.chmod(0o600)
+        f.unlink()
+        (p/'finished.json').unlink()
+        check(4,0)
+        a.unlink()
+        check(4,0)
+
+    def protocol_marker_only(self,version,first):
+        marker=self.t.root/'once.json'
+        old.put(marker,**dict(json.loads(marker.read_bytes()),window=version,firstSeq=first))
+
+    def test_segment(self):
+        self.run_window('test_direct')
+        self.protocol(2,37)
+        for n in range(1,6):
+            p=self.t.events/str(n+36)
+            (self.t.events/f'{n:02d}').rename(p)
+            f=p/'result.json'
+            old.put(f,**dict(json.loads(f.read_bytes()),seq=n+36))
+            if n in (1,5):
+                (p/'finished.json').unlink()
+                c=self.view()['windowCoverage']
+                self.assertEqual((c['start'],c['end'],c['unfinished'],c['counts']['scans']),(37,n+36,1,n))
+                if n==1:
+                    old.put(p/'finished.json',at=json.loads(f.read_bytes())['at'],status='no_send')
+        (self.t.events/'37').rename(self.t.events/'36')
+        c=self.view()['windowCoverage']
+        self.assertEqual((c['missing'],c['unsupported'],c['counts']['scans']),([37],1,4))
+        self.protocol_marker_only(1,37)
+        self.assertTrue(self.view()['windowCoverage']['unavailable'])
+        for value in (True,0,289,'37',37.0):
+            self.protocol_marker_only(2,value)
+            self.assertTrue(self.view()['windowCoverage']['unavailable'])
+
+    def test_pending_manager_reconnect(self):
+        class Active(writer.WindowTest):
+            def send(t,cfg,role,text,left):
+                tx=super().send(cfg,role,text,left)
+                if t.sent[-1]==('01','manager'):
+                    t.busy.add(role)
+                    t.history[role][0].update(status='inProgress',completedAt=None)
+                return tx
+
+            def sleep(t,x):
+                super().sleep(x)
+                if 'manager' in t.busy:
+                    t.busy.remove('manager')
+                    t.history['manager'][0].update(status='completed',completedAt=t.time())
+                    t.outage=disconnects
+
+        for disconnects in (0,7,8):
+            with self.subTest(disconnects=disconnects):
+                t=Active()
+                t.setUp()
+                try:
+                    if disconnects==8:
+                        with self.assertRaises(writer.window._Unavailable):
+                            t.start_run()
+                        c=board._coverage(t.root)
+                        self.assertEqual((c['rejected'],c['unfinished'],c['counts']['closed']),(0,1,0))
+                        self.assertEqual(t.restore(),'recovered_closed')
+                        self.assertEqual(len(t.sent),3)
+                    else:
+                        t.expired()
+                    c=board._coverage(t.root)
+                    self.assertEqual((c['rejected'],c['counts']['closed']),(0,1 if disconnects==8 else 5))
+                finally:
+                    t.doCleanups()
+
+    def test_recovery_exit_binding(self):
+        t=self.t=writer.WindowTest()
+        t.setUp()
+        self.addCleanup(t.doCleanups)
+        t.cfg['end']='2026-01-01T00:14:00Z'
+        # Start the isolated writer at 37, without changing product scheduling.
+        def segment(*args):
+            return range(37,289) if args==(1,289) else range(*args)
+        with writer.patch.object(writer.window._Session,'scan',dict(at=0,tick=0),create=True), \
+             writer.patch.object(writer.window,'range',segment,create=True):
+            t.expired()
+        p=t.events/'39'
+        f=p/'resume-proof.json'
+        a=p/'manager-anchor.json'
+        end=t.root/'exit.json'
+        tail=json.loads((p/'tail.json').read_bytes())
+        old.put(p/'tail.json',**dict(tail,at=tail['at']+2,tick=tail['tick']+2))
+        old.put(p/'finished.json',status='closed',at=tail['at']+10)
+        self.protocol(2,37)
+        def check(rejected):
+            c=board._coverage(t.root)
+            self.assertEqual((c['start'],c['end'],c['counts']['closed'],c['rejected']),
+                             (37,39,3-rejected,rejected))
+        check(0)  # ordinary expired
+        old.put(end,status='limit',at=tail['at']+15)
+        check(0)
+        original=f.read_bytes()
+        anchor=a.read_bytes()
+        record=dict(status='read_unavailable',stage='closed_proof',seq=39,
+                    at=tail['at']+3,tick=tail['tick']+3,tail=old.sha((p/'tail.json').read_bytes()),
+                    managerAnchor=old.sha(anchor))
+        def bind(**changes):
+            digest=old.put(end,**dict(record,**changes))
+            old.put(f,**dict(json.loads(original),recoveryExit=digest))
+        bind(managerAnchor=None)
+        check(0)
+        bind()
+        check(0)
+        valid=f.read_bytes()
+        for change in ('time','turn'):
+            with self.subTest(change=change):
+                proof=json.loads(valid)
+                row=proof['chain']['manager'][-1]
+                mark=json.loads(anchor)
+                if change=='time':
+                    mark['startedAt']=row['startedAt']=tail['at']+1
+                else:
+                    mark['turn']=row['turn']=proof['matched']['manager']=proof['turns']['manager']='d'*64
+                row['completedAt']=tail['at']+5
+                proof['managerAnchor']=old.put(a,**mark)
+                old.put(f,**proof)
+                check(1)
+                a.write_bytes(anchor)
+        f.write_bytes(original)  # cannot claim a normal close for this tail
+        check(1)
+        proof=json.loads(original)
+        del proof['recoveryExit']
+        old.put(f,**proof)
+        check(1)
+        f.write_bytes(valid)
+        for field in ('tail','managerAnchor'):
+            old.put(end,**dict(record,**{field:'a'*64}))
+            check(1)
+        bind()
+        end.write_bytes(end.read_bytes()+b' ')
+        check(1)
+        end.write_bytes(b'{')
+        check(1)
+        end.unlink()
+        check(1)
+        for bad in (dict(seq=38),dict(seq=39.0),dict(extra=True),dict(status='expired'),
+                    dict(stage='interval'),dict(managerAnchor='f'*64),dict(tail='f'*64),
+                    dict(at=tail['at']+1),dict(tick=tail['tick']+1),dict(tick=tail['tick']+9),
+                    dict(at=tail['at']+11,tick=tail['tick']+11)):
+            with self.subTest(bad=bad):
+                bind(**bad)
+                check(1)
+        (p/'finished.json').unlink()
+        bind(at=t.start+840,tick=1840)
+        check(1)
+        old.put(p/'finished.json',status='closed',at=tail['at']+10)
+        bind()
+        end.chmod(0o644)
+        check(1)
+        end.chmod(0o600)
+        single=board._single
+        def mutate(*args):
+            result=single(*args)
+            if args[0]==p:
+                end.write_bytes(end.read_bytes()+b' ')
+            return result
+        with writer.patch.object(board,'_single',mutate), self.assertRaises(ValueError):
+            board._coverage(t.root)
