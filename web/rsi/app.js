@@ -368,6 +368,14 @@ function goalInfo(x){
   if(h)return {tone:h.card.class,title:h.card.short||h.name||caption(x),h};
   const info={title:g?.purpose||caption(x),tone:"wait",g};
   if(!g)return {...info,message:"未记录事前目标"};
+  info.review=reviewInfo(g);
+  if(!info.review.legacy){
+    const r=info.review.status;
+    if(!r)return {...info,message:"复看状态待核"};
+    if(["conflict","observing","blocked","manual","withdrawn"].includes(r.state))
+      return {...info,message:reviewStates.get(r.state)};
+    if(g.kind==="business"&&!["business","arithmetic"].includes(r.scope))return {...info,message:"经营依据待核"};
+  }
   const valid=["higher","lower"].includes(g.direction)&&[g.before,g.target].every(Number.isFinite)
     &&g.purpose&&g.metric&&typeof g.unit==="string"&&instant(g.frozenAt);
   const business=g.kind==="business";
@@ -381,7 +389,26 @@ function goalInfo(x){
   if(!valid||!aligned||!Number.isFinite(g.after)||!["business","trial",undefined].includes(g.kind))
     return {...info,message:!valid?"目标信息不完整":business?"待补足同窗口观测与样本":"待测量"};
   const delta=(g.target-g.after)*(g.direction==="higher"?1:-1);
-  if(g.state==="met"&&g.gap===0&&delta<=0)return {...info,tone:"pass"};
+  const scope=info.review.status?.scope;
+  // The server grades the original ratio. Only its displayed observation
+  // rounds to six places. A miss must reconstruct a value in that interval.
+  if(business&&scope==="business"&&["%","‰"].includes(g.unit)){
+    const miss=g.state==="miss"&&Number.isFinite(g.gap)&&g.gap>0;
+    const met=g.state==="met"&&g.gap===0;
+    const halfStep=Number(g.after.toFixed(6))===g.after?0.0000005:0;
+    // Form bounds before comparing so subtracting near-equal values
+    // (e.g. 10.0000005 - 10) does not reject the half-step itself.
+    const lower=g.after-halfStep, upper=g.after+halfStep;
+    const higher=g.direction==="higher";
+    const implied=miss?g.target+(higher?-g.gap:g.gap):null;
+    if((miss&&implied>=lower&&implied<=upper)||(met&&(higher?g.target<=upper:g.target>=lower)))
+      return {...info,tone:miss?"fail":"pass",preciseRatio:true};
+    return {...info,message:"待核对"};
+  }
+  if(g.state==="met"&&g.gap===0&&delta<=0){
+    if(scope==="arithmetic")return {...info,message:"数值达到门槛，仅核算术，未验证经营效果"};
+    return {...info,tone:"pass"};
+  }
   if(g.state==="miss"&&Number.isFinite(g.gap)&&g.gap>0&&delta>0&&Math.abs(delta-g.gap)<=1e-8*Math.max(1,delta))
     return {...info,tone:"fail"};
   return {...info,message:g.state==="pending"?"待观察":"待核对"};
@@ -400,17 +427,72 @@ function share(x){
   const pct=money(x)/sum*100;
   return "占所选已知用量 "+(pct>0&&pct<0.1?"不足 0.1":pct>99.9&&pct<100?"超过 99.9":pct.toFixed(1))+"%";
 }
+const actions=new Map([["continue","继续"],["adjust","调整"],["stop","停止"],["hold","暂缓"]]);
+const reviewStates=new Map([
+  ["pending","当前待复看"],["reviewed","当前意见已核对"],["waiting","已核对，等待新证据"],
+  ["due_missing","已到期，仍缺少新证据"],["observing","样本或证据待补"],["conflict","复看依据冲突"],
+  ["withdrawn","已撤回"],["manual","待人工核对"],["blocked","保护条件阻断"]
+]);
+const reviewScopes=new Map([["business","同口径经营观测"],["arithmetic","只核算术"],
+  ["technical","技术验证"],["unknown","范围未知"]]);
+
+// Only the server knows the effective revision and whether evidence is overdue.
+function consistentReview(state,rows,due){
+  if(state==="waiting"||state==="due_missing")
+    return due!==null&&rows.length>0&&rows.every(f=>f.action==="hold");
+  if(state==="reviewed")return due===null&&rows.length>0&&rows.every(f=>f.action!=="hold");
+  return due===null&&!rows.length;
+}
+function reviewInfo(g){
+  const followups=g.followups??[];
+  const notes=Array.isArray(followups)?followups.filter(f=>typeof f?.note==="string"&&f.note.trim()):[];
+  if(!Object.hasOwn(g,"reviewStatus"))return {notes,label:notes.length?"旧版意见":"",legacy:true};
+  const r=g.reviewStatus, refs=r?.currentRefs, due=r?.dueAt;
+  const stamp=instant(due);
+  const validDate=due===null||(stamp&&/(Z|\+00:00)$/.test(due)&&stamp.slice(0,19)===due.slice(0,19));
+  const ids=new Set(notes.map(f=>f.ref)), current=new Set(Array.isArray(refs)?refs:[]);
+  if(r?.version!==2||!reviewStates.has(r.state)||!reviewScopes.has(r.scope)||!validDate||
+     !Array.isArray(refs)||current.size!==refs.length||!refs.every(id=>ids.has(id))||
+     !Array.isArray(followups)||notes.length!==followups.length||ids.size!==notes.length||
+     notes.some(f=>typeof f.ref!=="string"||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,71}$/.test(f.ref)||!actions.has(f.action))||
+     !consistentReview(r.state,notes.filter(f=>current.has(f.ref)),due))
+    return {notes,label:"复看状态待核"};
+  return {notes,label:r.state==="due_missing"?"到期缺数":reviewStates.get(r.state),status:r,current};
+}
+function reviewDetail({notes,label,legacy,status:r,current}){
+  const group=(title,rows)=>rows.length?`<strong>${title}</strong><p>${rows.map(f=>
+    (actions.get(f.action)||"待核对")+" · "+esc(f.note)).join("<br>")}</p>`:"";
+  if(!r){
+    const text=legacy?(notes.length?"旧版意见，所见版本未证实，仅供参考。":"旧版未提供复看状态。"):label;
+    const hold=legacy&&notes.some(f=>f.action==="hold")?"未登记等待条件。":"";
+    return `<strong>复看</strong><p>${text}${hold}</p>`+group("参考意见",notes);
+  }
+  return `<strong>复看</strong><p>${reviewStates.get(r.state)} · ${reviewScopes.get(r.scope)}${r.dueAt?" · 到期时间 "+date(r.dueAt):""}</p>`+
+    group("当前意见",notes.filter(f=>current.has(f.ref)))+
+    group("历史意见",notes.filter(f=>!current.has(f.ref)));
+}
+// A blocked trial can show a checkable shortfall without grading the goal.
+function blockedShortfall(g,r){
+  if(r?.state!=="blocked"||r.scope!=="technical"||g.kind!=="trial"||g.state!=="miss")return false;
+  if(![g.metric,g.purpose,g.unit].every(v=>typeof v==="string"&&v.trim())||!instant(g.frozenAt)||
+     !["higher","lower"].includes(g.direction)||!Number.isFinite(g.gap)||g.gap<=0)return false;
+  if(![g.before,g.target,g.after].every(v=>Number.isFinite(v)&&Math.abs(v)<2**53&&
+    (g.unit!=="%"||(v>=0&&v<=100))))return false;
+  const delta=g.direction==="higher"?g.target-g.after:g.after-g.target;
+  return delta>0&&Math.abs(delta-g.gap)<=Number.EPSILON*Math.max(delta,g.gap);
+}
 function goalDetail(x,inline){
-  const {tone,g,h,message}=goalInfo(x), c=h?.card, t=usage(x), i=visible.indexOf(x);
-  const business=g?.kind==="business", unit=g?.unit, diffUnit=unit==="%"?"个百分点":unit;
+  const {tone,g,h,message,preciseRatio,review}=goalInfo(x), c=h?.card, t=usage(x), i=visible.indexOf(x);
+  const business=g?.kind==="business", unit=g?.unit, diffUnit=unit==="%"?"个百分点":preciseRatio&&unit==="‰"?"千分点":unit;
   const observations=readings(g);
-  const feedback=Array.isArray(g?.followups)?g.followups.filter(f=>f&&typeof f==="object"):[];
   const target=g&&["lower","higher"].includes(g.direction)&&Number.isFinite(g.target)?
     (g.direction==="higher"?"≥ ":"≤ ")+point(g.target,unit):"未知";
   const delta=g?.after-g?.before;
   const change=Number.isFinite(delta)&&Number.isFinite(g?.after)&&Number.isFinite(g.before)?
     delta===0?"持平":(delta>0?"增加 ":"减少 ")+point(+Math.abs(delta).toPrecision(12),diffUnit):"";
-  const gap=tone==="pass"?"已达到":tone==="fail"?"还差 "+point(g?.gap,diffUnit):"待判断";
+  const gap=blockedShortfall(g,review?.status)?"数值未达，还差 "+point(g.gap,diffUnit):
+    tone==="pass"?"已达到":tone!=="fail"?"待判断":
+    preciseRatio&&g.gap<1e-6?"差距小于 0.000001 "+diffUnit:"还差 "+point(g?.gap,diffUnit);
   const rows=g?[[g.metric||"未知",point(g.before,unit),target,point(g.after,unit),gap,
     tone==="pass"?"good":tone==="fail"?"short":"neutral",change]]:
     Array.isArray(c?.rows)&&c.rows.length?c.rows:metrics(x).map(m=>[m.name||"未提供指标",point(m.before,m.unit),"未记录",point(m.after,m.unit),"无法计算","neutral"]);
@@ -418,9 +500,8 @@ function goalDetail(x,inline){
   const scope=g?(business?"发布后观察":g.kind==="trial"||g.kind===undefined?"内部试验":"类型待核对"):c?"历史核验 · "+(c.scope||"已核记录"):"原始记录";
   const plan=g?(g.metric||"主指标")+" "+target+(business?" · "+point(g.windowHours,"小时")+" · 至少 "+point(g.minSample,"个样本"):"")+(g.guard?" · "+g.guard:""):
     c?.plan||c?.basis||"缺少事前目标，不按实测结果补定门槛。";
-  const actions=new Map([["continue","继续"],["adjust","调整"],["stop","停止"],["hold","暂缓"]]);
   const biz=c?.business||(business?(observations.length?"已记录 "+observations.length+" 次观察，当前样本 "+point(g.count,"个")+"。观察结果不代表因果关系。":"尚无发布后观察，不能判断业务效果。"):"暂无发布后观察，试验结果不能代表业务成效。");
-  const conclusion=c?.conclusion||message||(business?"业务目标":"试验目标")+grades[tone];
+  const conclusion=c?.conclusion||message||(review?.status?.scope==="arithmetic"?"算术目标":business?"业务目标":"试验目标")+grades[tone]+(preciseRatio?" · 按未舍入值判断":"");
   const reason=x.reason||(decision(x)==="pending"?"尚无正式决定":"未提供公开理由");
   const nav=inline?`<div class="gnext"><small>${i+1} / ${visible.length}</small>${[-1,1].map(n=>`<button data-step="${n}" aria-label="${n<0?"上一项":"下一项"}" ${visible[i+n]?"":"disabled"}>${icon(n<0?"ChevronLeft":"ChevronRight")}</button>`).join("")}</div>`:"";
   return `<div class="gpad">
@@ -433,7 +514,7 @@ function goalDetail(x,inline){
     ${c?.why?`<p>${esc(c.why)}</p>`:""}<p>${decision(x)==="pending"?"进度":"正式决定"} · ${decisions.get(decision(x))}　${esc(reason)}</p></div></div>
    <div class="rowbiz"><strong>业务效果</strong><p>${esc(biz)}</p>
     ${observations.map(o=>`<p>${date(o.at)} · ${esc(point(o.windowHours,"小时"))} · ${esc(point(o.count,"个样本"))} · ${esc(point(o.after,unit))} ${esc(o.note)}</p>`).join("")}
-    <strong>复查建议</strong><p>${feedback.length?feedback.map(f=>esc(actions.get(f.action)||"待核对")+" · "+esc(f.note)).join("<br>"):esc(c?.next||"暂未记录")}</p></div>
+    ${review?reviewDetail(review):`<strong>复查建议</strong><p>${esc(c?.next||"暂未记录")}</p>`}</div>
    <div class="gbill"><div><span>本项已知投入</span><b>${money(x)<0?"用量未知":total(t)+" Token"}</b></div>
     <div class="costtxt"><strong>${t.awaitingTerminal?"等待关联轮次完成":share(x)}</strong>${jointFor(x).length?"<p>同轮另有共用，见用量明细</p>":""}<p>≥ 为已知下界，缺失不按零计。</p><p>${statusText(t)} · 输入 ${fmt(t.input)} · 输出 ${fmt(t.output)}<br>其中缓存 ${fmt(t.cached)} · 耗时 ${Number.isFinite(g?.durationMs)&&g.durationMs>=0?point(g.durationMs,"毫秒"):"未知"}</p></div></div>
    <details class="gnotes"><summary>查看样本、依据和用量明细 ${icon("ChevronDown")}</summary>
@@ -467,11 +548,11 @@ function renderGoals(){
   const grouped=state.sort==="group", groups=group(visible);
   if(grouped)visible=Array.from(groups.values()).flat();
   const entries=visible.map(x=>{
-    const info=goalInfo(x);
+    const info=goalInfo(x), review=info.review;
     const peers=groups.get(roundKey(x));
     const label=grouped&&peers[0]===x?`<div class="glhead">${esc(teamName(x.team))} · ${esc(x.round)} · ${peers.length} 项</div>`:"";
     return label+`<button class="gentry" data-key="${esc(key(x))}">${identity(x.team)}<span class="gtitle"><b>${esc(info.title)}</b>
-    <span title="${esc(teamName(x.team))}"><span class="teamShort">${esc(teamName(x.team))}</span> · ${money(x)<0?"用量未知":total(usage(x))+" Token"}</span></span>
+    <span title="${esc(teamName(x.team))}"><span class="teamShort">${esc(teamName(x.team))}</span> · ${money(x)<0?"用量未知":total(usage(x))+" Token"}</span>${review?.label?`<small class="reviewTag">${review.label}${review.status?.scope==="arithmetic"?" · 只核算术":""}</small>`:""}</span>
     <span class="gscore" data-tone="${info.tone}"><i></i>${info.g||info.h?grades[info.tone]:"无目标"}</span></button>`;
   }).join("");
   $("records").innerHTML=warning+(entries||`<div class="gempty">${empty} <button data-remove="all">清除筛选</button></div>`);

@@ -61,3 +61,53 @@ job.goal("same", dict(purpose="减少遗漏", metric="遗漏", unit="项",
 ```
 
 随后原入口 measure 实测 1，Liaison review，Manager decide。若上述原始计划及 Wiki 来源仍匹配，看板显示 1 项、差距 0，pending() 标记 met 待复看。实测后不能补设目标，原 Wiki 来源撤回后不再展示。此示例仅供隔离验证。
+
+## 新轮按实际取件版本复看（显式 V2）
+
+先更新同版只读看板、目标模块及两个入口的固定摘要，再为新轮选用 V2。只由原 Manager 在本地可信进程调用。旧轮保持原协议，旧建议没有可靠的所见版本，不能补签。不要在同轮混用不同版本的程序。
+
+```python
+from datetime import datetime, timedelta, timezone
+
+# 合成示例。假设已有合成团队、有效 Manager 绑定和新轮。
+job = rsi_team.session("new-round")
+job.goal("one", dict(kind="business", purpose="提高完成率", metric="完成率",
+                     unit="%", before=5, target=10, direction="higher",
+                     minSample=3, windowHours=24), review_protocol=2)
+job.run_goal("one", "调整入口", lambda: dict(change="调整入口", metric="耗时",
+                                          before=2, after=1, unit="秒", direction="lower"))
+end = datetime.now(timezone.utc)
+job.observe("one", dict(ref="first", at=end.isoformat(), count=4, after=7, windowHours=24),
+            evidence=dict(source="sample9", revision=1, guard="pass",
+                          publishedAt=(end-timedelta(hours=24)).isoformat(),
+                          numerator=7, denominator=100))
+p = job.review_packet("one")
+assert p["reviewStatus"]["state"] == "pending" and p["facts"]["gap"] == 3
+```
+
+实际使用时，source 是同一对象、平台、去重和统计口径的已核匿名标识，revision 是该次统计的正整数修订号。count 是样本量，与比例分母分列。受信输入方应核实授权、发布时间、有效统计截止、单位、分母与保护实测。这里只校验输入的一致性，无法独自证明平台来源、因果或经营收益。带时区时间精度最多微秒。截止必须恰为发布后约定窗口，过早待补，超窗累计冲突。百分比未声明展示精度时须与分子分母精确一致。缺整份来源时最多按 arithmetic 复看输入算术，缺必要分母或保护未明不能通过经营核验。guard 为 pass、fail、unknown 或 conflict。已知失败不会被后来的好值抵消。技术结果仅供 technical 范围。
+
+同一时点、同一来源及修订、同一数值和样本量的别名只算一次。未证明等价的同刻多条记录转人工。最新同刻异值或样本不同、历史错窗仍冲突。迟到早期普通数据、费用、无关技术结果和正式决定不重开业务复看。新版意见只认取件时取得的完整 basisId，网页没有可用于提交的凭据。
+
+### 核对并交回
+
+仅在 pending 时沿原授权冻结本项摘要、原收件人和版本。不得把内部绑定或整份私有文件转发。由原 Manager 核实原交接、真实收件人及回复，保留唯一匿名交接号。以下 lookup 必须从独立核过的本地记录按号只读查回，返回精确四字段 key（与 p["facts"]["key"] 相同）、basisId、feedback、dueAt。无条件时 dueAt 为 None。不能用本次提交参数拼装凭据。核验器在锁内运行，不能等待外部操作或再调用本入口。无可核记录时停在待核。
+
+```python
+writer = rsi_team.session("new-round", review_verifier=lookup)
+writer.follow("one", reply, expected_basis=frozen_basis, delivery_ref=delivery_id,
+              due_at=agreed_due)
+```
+
+reply 仅含原 ref、action 和脱敏 note。hold 表示等待新证据，必须约定未来带时区截止，其余动作不带截止。waiting 不重复提醒，到期无新证据时 pending() 按原项只列一个 due_missing。合格新事实重新核对。目标撤回仍隐藏。任何意见均不代替正式决定、独立验收或操作授权。
+
+相同意见号、交接号、载荷、期限和版本重放只读回原接收时间及当前状态。异载、旧版首次提交、同版第二份意见拒绝。响应丢失先按原号查证，不补发。以私有单文件和现有目录锁为界，不提供跨文件事务或同用户恶意篡改防护。不自动派工、唤醒或调用模型。已有 V2 记录时停写并保留兼容读端，不把旧程序指向该轮。
+
+
+### V2 比例显示与忙时处理
+
+百分比目标用 unit="%"。若原统计按 Python 的 round(100*n/d, 6) 出数，在 evidence 中明确给出 displayDecimals=6。例如 numerator=7、denominator=123 时 after 为 5.691057，5.691058 会冲突。每千比例用 unit="‰" 并声明 scale=1000，按相同规则校验 round(1000*n/d, 6)。仅支持分子不超过分母的占比。不能根据指标名推断倍数。其他单位附带比例字段时需人工核对。展示精度仅接受整数 6，校验不加容差。
+
+目标比较和差距按原分数计算。例如 1/3 的百分比显示 33.333333，目标为不超过 33.333333 时仍未达，差约 0.000000333333 个百分点。after 和 observations 保留上报值。窗口未满、必要分母缺失、保护未知或失败等情况不再给出达标或差距，主状态为 pending，复看状态区分观察与保护阻断。超窗或比例矛盾标 conflict。无来源的 arithmetic 只能复看输入算术。时间要求明确有效的 UTC 偏移，拒绝分钟越界和表示偏移未知的 -00:00。
+
+V2 目标目录争锁时按单调时间最多等待约 250 毫秒。TimeoutError 表示结果未知，不能当作待办为空或已完成。锁释放后用原号查证，不自动重发。原生组织锁仍为非阻塞，旧协议沿用原等待方式。超时约束仅针对目标复看目录争锁，不控制文件系统、交接核验函数耗时或基础 Capture 写者。

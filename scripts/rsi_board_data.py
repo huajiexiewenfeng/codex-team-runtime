@@ -214,6 +214,9 @@ def native(data,folder,name,team,overrides,methods=None):
         require(match)
         result["_method"]=(method,wiki.fingerprint([rows,pin]))
     result["_nativePin"]=wiki.fingerprint([rows[:2],pin])
+    if trial:
+        result["_measurePin"]=wiki.fingerprint(rows[2])
+        result["_hasProof"]=bool(trial.get("proof"))
     result["_unitAbsent"]="unit" not in record
     result["_metricMismatch"]=record["metric"]!=plan.get("metric")
     return result
@@ -996,7 +999,7 @@ def _component(name):
     else:
         require(name=="goals")
         path=here.with_name("rsi_goals.py")
-        pin="4cb47b6e4d93d9c7011e84dd812b926ac226352a955c2940e9799a71887deadb"
+        pin="febf0d96e5d6805c27c5f9c1a653f310377d911fa7a70355051ccbc45089f8fe"
     try:
         raw=read(path,private=False)
         require(_sha(raw)==pin)
@@ -1013,6 +1016,8 @@ def outcomes(c,registry,items,local,issue,component):
     for k,row in list(items.items()):
         method=row.pop("_method",None)
         native=row.pop("_nativePin",None)
+        measure_pin=row.pop("_measurePin",None)
+        has_proof=row.pop("_hasProof",False)
         absent=row.pop("_unitAbsent",False)
         mismatch=row.pop("_metricMismatch",False)
         team,rnd,name=k
@@ -1039,13 +1044,13 @@ def outcomes(c,registry,items,local,issue,component):
             require(sum(x["binding"]["threadId"]==b["threadId"] for z in registry["teams"] for x in z["members"])==1)
             require(doc["binding"]==helpers["digest"]([team,m["id"],b["threadId"],b.get("revision"),
                                                     c["registry"],registry.get("registryId")]))
-            require(doc["native"]==bool(native) and doc["anchor"]==(native or local[k]))
+            require(doc["native"]==bool(native) and doc["anchor"]==(native or local[k][0]))
             if native:
                 org=c.get("orgs",{}).get(team) or c["org"]
                 require(obj(Path(org)/"binding.json")["threads"]["manager"]==b["threadId"])
-            measurement=row
+            measurement=row if native or not doc.get("reviewProtocol") else local[k][1]
             if native:
-                measurement=dict(row,_metricMismatch=mismatch)
+                measurement=dict(row,_metricMismatch=mismatch,_measurePin=measure_pin,_hasProof=has_proof)
                 if absent:
                     measurement.pop("unit")
             row["outcome"]=helpers["project"](doc,measurement,label)
@@ -1145,7 +1150,7 @@ def snapshot(c,meter_path=None):
                                 teams[t]["issues"]+=1
                                 continue
                             value=item(row)
-                            anchor=wiki.fingerprint([row["title"],row["history"][0]["at"]]) if capture==k else None
+                            anchor=(wiki.fingerprint([row["title"],row["history"][0]["at"]]),row) if capture==k else None
                             batch.append((k,value,anchor))
                 # Commit only after the last row. A matching replay keeps the
                 # actual Capture record, never an anchor detached from its row.

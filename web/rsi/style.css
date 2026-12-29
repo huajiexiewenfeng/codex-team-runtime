@@ -371,7 +371,7 @@ th {font-weight:500;font-size:12px;background:var(--canvas);color:var(--sub)}
 .gfind{border-radius:10px;background:var(--gt);display:flex;align-items:flex-start;padding:13px 16px;gap:10px;color:var(--gc);margin:15px 0 0}
 .gfind>svg{margin-top:2px}.gfind strong{font-size:15px;font-weight:640;line-height:1.55}
 .gfind p{margin-top:3px;color:#405067;font-size:13.5px}
-.rowbiz{display:grid;grid-template-columns:75px 1fr;gap:3px 7px;align-items:baseline;padding:15px 0}
+.rowbiz{display:grid;grid-template-columns:75px minmax(0,1fr);gap:3px 7px;align-items:baseline;padding:15px 0}
 .rowbiz strong{font-size:14px}.rowbiz .glink{grid-column:2;justify-self:start}
 .glink{color:#3d53c9;font-size:13px;font-weight:545;gap:3px}
 .glink:hover{text-decoration:underline}
@@ -398,7 +398,7 @@ th {font-weight:500;font-size:12px;background:var(--canvas);color:var(--sub)}
 .gnext{flex:none}
 .gnext button{width:34px;height:34px}
 .gquestion{align-items:start}
-.rowbiz p{grid-column:2}
+.rowbiz p{grid-column:2;min-width:0;overflow-wrap:anywhere}
 .rowbiz strong{white-space:nowrap}
 .gnotes summary{cursor:pointer}
 .proofBody.detail{padding:0;overflow:visible}
@@ -502,3 +502,5 @@ footer{flex-wrap:wrap}
  .gwork .tools .filterWrap{margin-left:auto}
 }
 .teamShort{display:inline-block;max-width:46%;vertical-align:bottom;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.gtitle .reviewTag{font-size:12px;color:#415690;overflow-wrap:anywhere}

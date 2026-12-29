@@ -83,7 +83,7 @@ def _binding():
         raise PermissionError("RSI binding unavailable") from None
 
 
-def session(round_id, *, feedback=None):
+def session(round_id, *, feedback=None, review_verifier=None):
     """Resolve from the trusted process, never from a caller-supplied team or path."""
     original = _binding()
     root, team = original[:2]
@@ -114,7 +114,7 @@ def session(round_id, *, feedback=None):
     goals = _HOME/"rsi_goals.py"
     if os.path.lexists(goals):
         raw = _read(goals,code=True)
-        _check(hashlib.sha256(raw).hexdigest()=="4cb47b6e4d93d9c7011e84dd812b926ac226352a955c2940e9799a71887deadb")
+        _check(hashlib.sha256(raw).hexdigest()=="febf0d96e5d6805c27c5f9c1a653f310377d911fa7a70355051ccbc45089f8fe")
         scope = {"__name__":"_rsi_goals"}
         exec(compile(raw,str(goals),"exec"),scope)
 
@@ -125,5 +125,5 @@ def session(round_id, *, feedback=None):
         def load(path):
             return json.loads(_read(path),object_pairs_hook=_unique)
 
-        Bound = scope["attach"](Bound,original,verify,_HOME,load,namespace,_read)
+        Bound = scope["attach"](Bound,original,verify,_HOME,load,namespace,_read,review_verifier)
     return Bound(root, team, round_id, feedback)
