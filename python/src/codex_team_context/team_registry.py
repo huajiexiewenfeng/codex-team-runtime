@@ -192,7 +192,9 @@ class TeamRegistry:
             from .runtime_link import invoke_adapter, read_state
             node, root = self._trusted_runtime()
             _, state = read_state(Path(team["runtime"]["statePath"]))
-            invoke_adapter(node, root, {"action": "inspect", "state": state, "statePath": team["runtime"]["statePath"]})
+            proof = invoke_adapter(node, root, {"action": "inspect_read", "state": state, "statePath": team["runtime"]["statePath"]})
+            if proof != {"teamId": team["id"], "version": state.get("version"), "phase": (state.get("registry") or {}).get("phase")}:
+                _fail("RUNTIME_FAILED", "Linked inspection receipt mismatch")
             self._validate_link_state(registry, team, state)
             runtime_phase = state["registry"]["phase"]
         capsule = self._capsule(registry, team, member, runtime_phase=runtime_phase)

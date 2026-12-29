@@ -12,6 +12,11 @@ const exact = (value, fields) => check(value && typeof value === 'object' && !Ar
 export function adaptRegistryRequest(request) {
  check(request && typeof request === 'object' && !Array.isArray(request), 'Adapter request must be an object');
  switch (request.action) {
+  case 'inspect_read': {
+   exact(request, ['action','state']);
+   const checked = validate(request.state);
+   return {teamId:checked.team.id,version:checked.version,phase:checked.registry?.phase ?? null};
+  }
   case 'inspect':
    exact(request, ['action','state']);
    return validate(request.state);
