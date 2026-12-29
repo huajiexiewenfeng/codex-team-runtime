@@ -103,6 +103,55 @@ def unpack(obj, key):
     return doc
 
 
+def local_item(pack, key, capture):
+    """Check the whole canonical Capture envelope before trusting its anchor."""
+    shape(pack, "items receipts")
+    items, receipts = pack["items"], pack["receipts"]
+    check(type(items) is list and len(items)==1 and type(receipts) is list)
+
+    def same_key(row):
+        check(type(row) is dict and all(row.get(k)==v for k,v in key.items()))
+
+    row = items[0]
+    same_key(row)
+    for receipt in receipts:
+        same_key(receipt)
+        # Token reconciliation is separate from source identity.
+        rid = receipt.get("receiptId")
+        if not (type(rid) is str and re.fullmatch("[0-9a-f]{64}", rid)):
+            capture["ident"](rid)
+
+    history = row.get("history")
+    check(type(history) is list and history)
+    try:
+        capture["text"](row["title"], 80)
+        date(row["at"])
+        for event in history:
+            check(type(event) is dict)
+            date(event["at"])
+            capture["ident"](event["op"])
+            capture["ident"](event["actor"])
+            for field, limit in (("note",120), ("ref",72)):
+                if event.get(field) not in (None,""):
+                    capture["text"](event[field],limit)
+        check(history[0]["op"]=="plan" and row["stage"]==history[-1]["op"]
+              and row["stage"] in ("plan","measure","review","decide"))
+        check(row.get("decision") in (None,"keep","withdraw","stop","retry","expired","not_adopted"))
+        if "reason" in row:
+            capture["text"](row["reason"], 200)
+        check(type(row.get("metrics", [])) is list)
+        if row["stage"]!="plan":
+            # The writer normalizes omitted units and metrics on input. On disk
+            # a malformed value must not be silently coerced to its default.
+            measured = capture["measurement"](row)
+            check(all(row.get(k)==v for k,v in measured.items()))
+        else:
+            check(not set(row).intersection(("after","before","metrics","change")))
+    except (KeyError, TypeError, AttributeError, OverflowError) as exc:
+        raise ValueError("invalid capture item") from exc
+    return row
+
+
 def anchor(row):
     return digest([row["title"],row["history"][0]["at"]])
 
@@ -253,8 +302,7 @@ def attach(base, original, verify, home, load, capture, read):
             path = root/(hashlib.sha256(json.dumps(key).encode()).hexdigest()+".json")
             row = None
             if os.path.lexists(path):
-                row, = load(path)["items"]
-                check(all(row[k]==v for k,v in key.items()))
+                row = local_item(load(path), key, capture)
             if org is None:
                 yield False,anchor(row) if row else None,row
                 return

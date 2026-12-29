@@ -1,6 +1,13 @@
 # 在原 RSI 入口跟踪目标
 
-仅供已核准的本机 Manager 进程。核对当前权限、暂停状态与数据范围后再调用。由维护者在原私有入口将同版 `rsi_team.py`、`rsi_goals.py` 与原 `rsi_capture.py` 放在一起，读端将同版 `rsi_board_data.py`、`rsi_goals.py` 放在原脚本目录。保留原配置、目录权限和入口。没有目标模块的旧安装继续提供旧接口。不要混用多个版本的写者。
+仅供已核准的本机 Manager 进程。核对当前权限、暂停状态与数据范围后再调用。保留原配置、目录权限和入口。没有目标模块的旧安装继续提供旧接口。
+
+维护者应在独立副本核对以下两处，再按原有授权成套切换或回退。
+
+- Manager 私有入口同层放同版 `rsi_team.py`、`rsi_goals.py` 和配套的 `rsi_capture.py`。
+- 看板发布根保留 `scripts/rsi_board_data.py`、`scripts/rsi_goals.py` 和 `python/src/codex_team_context/rsi_capture.py` 的相对位置。两端都核对目标与采集模块的文件摘要。看板遇到缺件或摘要不符时，拒绝受影响的本地试验包并记录异常。
+
+在源码根可运行 `python3 -IBS -m unittest discover -s python/tests -p 'test_rsi*origin.py' -v` 复验同号冲突、坏包、回执和恢复。回退前核对目标、复看与用量快照，恢复原配套程序后用同一份记录比对。保留数据与决定原件，先单独核验有歧义的同号项。
 
 ## 在测量前冻结
 

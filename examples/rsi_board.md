@@ -1,6 +1,6 @@
 # 本机 RSI 只读看板
 
-从可信源码根运行，使用系统 Python 3.9 以上。需同时具备 scripts 下两个 rsi_board 模块、源码中的 personal_improve.py 和 personal_wiki.py、web/rsi 下 index.html、style.css 和 app.js。服务不加载运行环境的业务模块。
+从可信源码根运行，使用系统 Python 3.9 以上。保留 scripts 下看板模块、源码中的 personal_improve.py 和 personal_wiki.py、web/rsi 下 index.html、style.css 和 app.js。读取本地试验时还须按[目标入口说明](rsi_goals.md)配套放置目标和采集模块。服务不加载运行环境的业务模块。
 
 ```sh
 /usr/bin/python3 -IBS scripts/rsi_board.py --config "$CONFIG"
@@ -64,6 +64,12 @@ roots 按队指定独立目录，每个文件只能属于该队。pack 可指一
 每项必填 team、round、id、title、带时区的 ISO 时间 at。标识符为 1–128 个 ASCII 字母、数字、点、下划线或短横，首位仅字母数字。同队同轮同号只显示一次，互相矛盾的版本不展示。数值可为 null。方向 higher 或 lower。同一项附加指标使用 metrics，不另造迭代。只有 stage 为 decide、历史末条为 manager 的 decide 且有安全 ref 才显示决定，可选 keep、withdraw、stop、retry、expired 或 not_adopted。其余待定。仅有历史的包可用以“历史”开头的 scope 标记。
 
 导入包中的用量只取 receipts。用同一稳定匿名 receiptId 标识同一次用量，即使跨来源也不得换号。source 是安全短标签。total 可由 input 和 output 之和推导，cached 已含于 input，分量不知道就用 null。重复回执只计一次，跨项或数值冲突排除该号并标记 conflict。仅在整项完整且所有分量确知时给每行 complete，否则用 partial。部分数值只代表已知下界，缺失不是零。不会用日总量分摊，也不能识别错误分配的新号或验证导出者身份。
+
+### 同号记录的来源
+
+目标、复看意见和本地自动计量只跟随通过校验并最终显示的原记录。看板用团队、轮次、改动号定位本地 Capture 文件，再核对整包。展示目标和复看意见还要核对目标锚点。同号外部记录即使标题和开始时间相同，也不能继承损坏包的关联。两个有效导入包的同号记录内容冲突时，保留异常并暂不展示争议项。原包恢复且冲突解除后重新读取即可，不必重做试验。
+
+原生改进已占用某个改动号时，导入包中被拒条目携带的同队、同轮、同号回执不转给原生记录。其他条目和独立提交的回执仍须经过原有的用量核对与去重。若只有 Token 总数或分项冲突，单独标记用量问题，保留已核实的目标。
 
 ## 已登记 RSI 的自动计量
 

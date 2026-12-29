@@ -8,7 +8,7 @@ import math
 import os
 from pathlib import Path
 import re
-import runpy
+from functools import lru_cache
 import stat
 import sys
 import unicodedata
@@ -986,9 +986,28 @@ def method_goal(guard,row,doc,projected,date):
         require(policy["history"][row["id"]]==wiki.fingerprint([checksum,doc]))
 
 
-def outcomes(c,registry,items,local,issue):
-    module=Path(__file__).resolve().with_name("rsi_goals.py")
-    helpers=None
+def _component(name):
+    # Fixed code locations and the same approved bytes as the Manager entry.
+    # Never search a source pack, sys.path or bytecode cache for these helpers.
+    here=Path(__file__).resolve()
+    if name=="capture":
+        path=here.parents[1]/"python/src/codex_team_context/rsi_capture.py"
+        pin="9e870d0e76050881c5ea35538b7fb90783aa7ab3b394dbe89f960240e1f15fd8"
+    else:
+        require(name=="goals")
+        path=here.with_name("rsi_goals.py")
+        pin="4cb47b6e4d93d9c7011e84dd812b926ac226352a955c2940e9799a71887deadb"
+    try:
+        raw=read(path,private=False)
+        require(_sha(raw)==pin)
+        namespace={"__name__":"_rsi_"+name}
+        exec(compile(raw,str(path),"exec"),namespace)
+        return namespace
+    except ERRORS + (ImportError,SyntaxError):
+        return {}
+
+
+def outcomes(c,registry,items,local,issue,component):
     def label(value,limit):
         require(clean(value,limit)==value and value)
     for k,row in list(items.items()):
@@ -1002,11 +1021,7 @@ def outcomes(c,registry,items,local,issue):
                 require(method is None)
                 continue
             root=directory(Path(c["roots"][team]))
-            if not module.exists():
-                require(method is None)
-                continue
-            if helpers is None:
-                helpers=runpy.run_path(str(module))
+            helpers=component("goals")
             keydata=dict(team=team,round=rnd,id=name)
             path=root/helpers["filename"](keydata)
             if not os.path.lexists(path):
@@ -1044,7 +1059,27 @@ def outcomes(c,registry,items,local,issue):
             issue(team)
 
 
+def _capture_key(owner,path,pack,component):
+    # Ordinary imports may also use content hashes. A Capture path binds
+    # the identity of an item, never a receipt or the pack bytes.
+    if not owner or not re.fullmatch(r"[0-9a-f]{64}\.json",path.name):
+        return None
+    rows=pack.get("items",[])
+    require(type(rows) is list)
+    for row in rows:
+        k=key(row)
+        identity=dict(zip(("team","round","id"),k))
+        if path.stem==_sha(json.dumps(identity).encode()):
+            break
+    else:
+        return None
+    require(k[0]==owner and stat.S_IMODE(path.parent.stat().st_mode)==0o700)
+    component("goals")["local_item"](pack,identity,component("capture"))
+    return k
+
+
 def snapshot(c,meter_path=None):
+    component=lru_cache(maxsize=2)(_component)  # one snapshot, including failed loads
     teams={}
     registry=obj(Path(c["registry"]))
     require(type(registry["teams"]) is list)
@@ -1058,7 +1093,6 @@ def snapshot(c,meter_path=None):
     receipts=[]
     incomplete=False
     obs=coverage=None
-    local={}
     organizations(c,teams,items,reserved,active)
     if runtime in teams and "window" in c:
         try:
@@ -1089,8 +1123,10 @@ def snapshot(c,meter_path=None):
             try:
                 pack=obj(p)
                 require(set(pack)<= {"items","receipts"} and pack)
+                capture=_capture_key(owner,p,pack,component)
                 batch=[]
                 usage=[]
+                rejected=set()
                 for field in ("items","receipts"):
                     require(type(pack.get(field,[])) is list)
                     for row in pack.get(field,[]):
@@ -1099,20 +1135,25 @@ def snapshot(c,meter_path=None):
                         require(not owner or owner==t)
                         if field=="receipts":
                             require(type(row["receiptId"]) is str)
-                            usage.append(row)
+                            # Items are checked first. Never transfer a rejected
+                            # item's receipts to a native winner in another source.
+                            if k not in rejected:
+                                usage.append(row)
                         elif t in teams:
                             if (t,name) in reserved or teams[t]["state"]=="error":
+                                rejected.add(k)
                                 teams[t]["issues"]+=1
                                 continue
                             value=item(row)
-                            batch.append((k,value))
-                            identity=dict(team=t,round=rnd,id=name)
-                            if owner and p.name==hashlib.sha256(json.dumps(identity).encode()).hexdigest()+".json" and row.get("history"):
-                                local[k]=wiki.fingerprint([row["title"],row["history"][0]["at"]])
-                for k,value in batch:
-                    if k in extras and value!=extras[k]:
+                            anchor=wiki.fingerprint([row["title"],row["history"][0]["at"]]) if capture==k else None
+                            batch.append((k,value,anchor))
+                # Commit only after the last row. A matching replay keeps the
+                # actual Capture record, never an anchor detached from its row.
+                for k,value,anchor in batch:
+                    if k in extras and value!=extras[k][0]:
                         conflicts.add(k)
-                    extras[k]=value
+                    elif k not in extras or anchor is not None:
+                        extras[k]=(value,anchor)
                 receipts.extend(usage)
                 if owner and pack.get("items")==[]:
                     active.add(owner)
@@ -1131,10 +1172,14 @@ def snapshot(c,meter_path=None):
             incomplete=True
             issue(runtime if runtime in teams else None)
     native_keys = set(items)
-    items.update(extras)
-    outcomes(c,registry,items,local,issue)
+    local={}
+    for k,(value,anchor) in extras.items():
+        items[k]=value
+        if anchor is not None:
+            local[k]=anchor
+    outcomes(c,registry,items,local,issue,component)
     native_keys.intersection_update(items)
-    eligible = native_keys | set(local)
+    eligible = native_keys | (local.keys() & items.keys())
     report,details,waiting = {},{},set()
     if meter_path is None:
         meter_path=c.get("_meter_path")
