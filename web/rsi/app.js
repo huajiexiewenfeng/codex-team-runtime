@@ -223,7 +223,8 @@ function navigation(){
   if(state.day&&!days.includes(state.day))days.push(state.day);
   const multiYear=new Set(days.map(d=>d.slice(0,4))).size>1;
   $("days").innerHTML=["",...days].map(d=>`<button data-day="${esc(d)}" title="${esc(d||"全部日期")}">${d?(multiYear?d:d.slice(5).replace("-","/")):"全部"}</button>`).join("");
-  $("observations").hidden=!data.observations;
+  $("observations").hidden=false;
+  $("observations").textContent=data.windowCoverage?.partial?"本机调度 · 覆盖不全":"本机调度";
 }
 
 // Arc lengths encode real decisions, including unresolved items in the denominator.
@@ -673,13 +674,24 @@ function displayPane(reset=true) {
   for(const id of ["tabs","prev","next","position"]) $(id).hidden=schedule;
   $("drawerTitle").textContent=schedule?"本机调度":"迭代详情";
   if(schedule) {
-    const o=data?.observations;
-    if(!o) return dialog.close();
+    const w=data?.windowCoverage, o=w?.unavailable?null:(w?.counts??data?.observations);
     $("detailHeader").replaceChildren();
     pane.removeAttribute("role");pane.removeAttribute("aria-labelledby");
-    pane.innerHTML=`<section><h3>个人组织 · 本次运行窗口</h3><dl class="bill">
+    const range=w?.start==null?"空窗口":`编号 ${fmt(w.start)}–${fmt(w.end)}`;
+    const period=w?.fromAt?`${date(w.fromAt)} 至 ${date(w.untilAt)}`:"历史窗口，来源时段未声明";
+    const coverage=w?.counts&&!w.unavailable?`
+      <p>仅当前绑定窗口 · ${w.protocol==="window-1"?"五字段接力":"历史协议"} · ${range}（上限 ${fmt(w.limit)}）</p>
+      <p>${period}。最近核实扫描 ${w.lastAt?date(new Date(w.lastAt*1000).toISOString()):"无"}。</p>
+      <p>${w.partial?"覆盖不全":"当前覆盖"} · 已核扫描 ${fmt(o.scans)} / 发现 ${fmt(w.found)}。
+      缺号 ${fmt(w.gaps)}，待完成 ${fmt(w.pending)}，未闭合 ${fmt(w.unfinished)}，
+      拒绝 ${fmt(w.rejected)}，不支持 ${fmt(w.unsupported)}。</p>
+      <p>未上送 ${fmt(w.noSend)}。本地完成包含未上送的完整诊断，旧口径为 ${fmt(w.oldLocal)}。</p>`:
+      "<p>以下为历史口径，覆盖范围待核。</p>";
+    pane.innerHTML=o?`<section>${coverage}<dl class="bill">
       ${field("扫描",fmt(o.scans))}${field("本地完成",fmt(o.localComplete))}${field("首跳",fmt(o.first))}${field("闭合",fmt(o.closed))}</dl>
-      <p>调度次数与正式迭代分开统计。团队和轮次筛选不影响这里的数字。</p></section>`;
+      <p>调度次数与正式迭代分开统计。团队和轮次筛选不影响这里的数字。</p></section>`:
+      `<p>${w?.unavailable?"绑定窗口不可核验，未计入调度。":
+        w===null?"未接入窗口来源。":"旧版服务未提供覆盖信息，窗口来源待核。"}</p>`;
   } else {
     const index=visible.findIndex(i=>key(i)===state.current);
     if(index===-1) return dialog.close();
@@ -753,7 +765,7 @@ document.addEventListener("keydown",e=>{
   if(e.key==="/"&&!e.target.closest("input,select")) {e.preventDefault();$("search").focus();}
 });
 function update(next) {
-  const hash=JSON.stringify([next.items,next.teams,next.observations,next.sharedUsage,next.meter]);
+  const hash=JSON.stringify([next.items,next.teams,next.observations,{windowCoverage:next.windowCoverage},next.sharedUsage,next.meter]);
   const at=date(next.asOf);
   $("time").textContent=at.slice(11,19);
   $("time").title=at+" · 本地时间";

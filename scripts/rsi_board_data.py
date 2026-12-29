@@ -362,11 +362,238 @@ def _payload(path,record):
     return hashlib.sha256(raw).hexdigest()
 
 
-def _single(p,scan,n,counts):
+def _sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _window(root):
+    """Only the configured root. Never discover adjacent runs or merge continuations."""
+    if not os.path.lexists(root/"once.json"):
+        require(not os.path.lexists(root/"pins.json"))
+        return None,192
+    once=obj(root/"once.json")
+    if "window" not in once:
+        require(set(once)=={"pins","at","tick"})
+    else:
+        require(set(once)=={"window","pins","at","tick"} and type(once["window"]) is int
+                and once["window"]==1)
+    require(number(once["at"])>0 and number(once["tick"])>=0)
+    pins=obj(root/"pins.json")
+    require(set(pins)=={"night","personal_scout.py","local_models.py","config.json"})
+    require(_sha(json.dumps(pins,ensure_ascii=False).encode())==once["pins"])
+    for name,digest in pins.items():
+        file=root/name
+        if name=="night":
+            s=file.lstat()
+            require(s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o700)
+        require(_sha(read(file,private=name!="night"))==digest)
+    cfg=obj(root/"config.json")
+    if "window" not in once:
+        # Sealed personal_night boost changes capacity, never the proof protocol.
+        day=cfg.get("day",{})
+        if "intensive" not in day:
+            return None,192
+        require(all(stat.S_IMODE(d.lstat().st_mode)==0o700 for d in (root,root/"events")))
+        require(type(day) is dict and set(day)=={"intensive","interval_seconds","fresh_every","liaison_first","ceo_review"}
+                and day["intensive"] is True and cfg["max_wakes"] is None
+                and type(day["interval_seconds"]) is int and day["interval_seconds"]==300
+                and type(day["fresh_every"]) is int and day["fresh_every"]==1)
+        require(set(cfg)-{"min_balance"}=={"start","end","lab","models","threads","cloud",
+                "min_remaining","max_wakes","message","liaison_message","manager_message","day"})
+        require(type(cfg["cloud"]) is bool and 0<=number(cfg["min_remaining"])<=100)
+        if cfg.get("min_balance") is not None:
+            require(re.fullmatch(r"[0-9]{1,30}(?:\.[0-9]{1,30})?",str(cfg["min_balance"])))
+        # Never resolve or inspect the configured external inputs.
+        lab,models=Path(cfg["lab"]),Path(cfg["models"])
+        require(all(d.is_absolute() and ".." not in d.parts for d in (lab,models))
+                and not lab.is_relative_to(models) and not models.is_relative_to(lab))
+        require(set(cfg["threads"])=={"ceo","liaison","manager","worker","dynamic"}
+                and len(set(cfg["threads"].values()))==5
+                and all(re.fullmatch(r"[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}",v)
+                        and int(v.replace("-",""),16) for v in cfg["threads"].values()))
+        for msg in (cfg["message"],cfg["liaison_message"],cfg["manager_message"],
+                    day["liaison_first"],day["ceo_review"]):
+            require(type(msg) is str and msg.count("{event}")==1 and "\0" not in msg
+                    and len(msg.encode())<=16000)
+        start,end=(datetime.strptime(cfg[k],"%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                   for k in ("start","end"))
+        require(all(d.strftime("%Y-%m-%dT%H:%M:%SZ")==cfg[k] for d,k in ((start,"start"),(end,"end"))))
+        require(0<(end-start).total_seconds()<=86400 and once["at"]<end.timestamp())
+        return None,288
+    day=cfg["day"]
+    require(cfg["cloud"] is True and day["interval_seconds"] in (300,1200)
+            and day["fresh_every"]==1 and len(set(cfg["threads"].values()))==5)
+    require(set(cfg["threads"])=={"ceo","liaison","manager","worker","dynamic"})
+    require(type(day["interval_seconds"]) is int and type(day["fresh_every"]) is int)
+    start,end=(datetime.fromisoformat(stamp(cfg[k]).replace("Z","+00:00")).timestamp()
+               for k in ("start","end"))
+    require(0<end-start<=86400 and start<=once["at"]<end)
+    return (cfg,once,end),288
+
+
+def _native_chain(proof,scan,intents,turns,messages,targets,deadline,finished):
+    require(set(proof)=={"idle","turns","busy","matched","chain","messages"}
+            and proof["idle"] is True and proof["messages"]==messages)
+    _position(proof)
+    hits=proof["matched"]
+    require(set(hits)==set(intents) and set(proof["chain"])==set(scan["turns"])
+            and all(hits[r]==v for r,v in turns.items()))
+    seen=set()
+    delegates=set()
+    require(set(hits)==set(messages) and len(set(messages.values()))==len(messages))
+    manager_start=next((x["startedAt"] for x in proof["chain"]["manager"]
+                        if x["turn"]==hits["manager"]),None)
+    require(manager_start is not None)
+    for role,rows in proof["chain"].items():
+        require(type(rows) is list and 1<=len(rows)<=32 and rows[0]["turn"]==scan["turns"][role])
+        # An active head is not the completed anchor returned by _view.
+        active=rows[-1]["completedAt"] is None
+        if active:
+            require(len(rows)>1 and role in proof["busy"] and rows[-1]["turn"]!=hits.get(role))
+        require(rows[-2 if active else -1]["turn"]==proof["turns"][role])
+        ids=[]
+        end=0
+        found=[]
+        for i,row in enumerate(rows):
+            turn=_hash(row["turn"])
+            start=number(row["startedAt"])
+            require(turn not in seen and 0<start<deadline and start>=end
+                    and (finished is None or start<=finished))
+            seen.add(turn)
+            ids.append(turn)
+            end=number(row["completedAt"])
+            if end is None:
+                require(i==len(rows)-1)
+            else:
+                require(start<=end<deadline and (finished is None or end<=finished))
+            fields={"turn","startedAt","completedAt"}
+            if i:
+                fields.update(("kind","message"))
+                msg=_hash(row["message"])
+                require(row["kind"] in ("userMessage","functionCallOutput","delegation"))
+                if msg in messages.values():
+                    require(row["kind"]=="userMessage" and messages.get(role)==msg
+                            and row["startedAt"]>=int(intents[role]["at"]))
+                    found.append(turn)
+                if row["kind"]=="delegation":
+                    fields.update(("source","target","inputDigest"))
+                    require(role in ("ceo","liaison","worker","dynamic") and row["source"]==targets["manager"]
+                            and row["target"]==targets[role] and _hash(row["inputDigest"]) not in delegates
+                            and intents["manager"]["turns"][role] in ids[:-1])
+                    delegates.add(row["inputDigest"])
+                    require(row["startedAt"]>manager_start)
+            require(set(row)==fields)
+        require(found==([hits[role]] if role in hits else []))
+        prev=0
+        sent=set()
+        for sender,cut in [(None,scan),*intents.items()]:
+            pos=ids.index(cut["turns"][role])
+            require(pos>=prev and rows[pos]["completedAt"]<=cut["at"])
+            if pos+1<len(rows) and rows[pos+1]["startedAt"]<int(cut["at"]):
+                following=rows[pos+1]["completedAt"]
+                require(role in cut["busy"] and (following is None or following>=int(cut["at"])))
+            if role in hits:
+                require((ids.index(hits[role])<=pos)==(role in sent))
+            prev=pos
+            sent.add(sender)
+    return set(hits.values())
+
+
+def _relay(p,scan,first,digest,at,counts,window,names):
+    cfg,once,deadline=window
+    roles=["ceo","liaison","manager"] if first=="ceo" else ["liaison","manager"]
+    templates=dict(ceo=cfg["message"],manager=cfg["manager_message"],
+                   liaison=cfg["liaison_message"] if first=="ceo" else cfg["day"]["liaison_first"])
+    targets={r:_sha(t.encode()) for r,t in cfg["threads"].items()}
+    messages={r:_sha(templates[r].replace("{event}",str(p)).encode()) for r in roles}
+    intents,turns={},{}
+    used={"scan.json","result.json","candidate.json"}
+    def take(name):
+        if name not in names:
+            require(names==used)
+            return False
+        used.add(name)
+        return True
+    for role in roles:
+        if not take(role+"-intent.json"):
+            return set(turns.values())
+        request,tx=_delivery(p,role,"candidate",digest,at)
+        require(request["target"]==targets[role] and request["message"]==messages[role])
+        require(all(request["turns"][r]!=intents[r]["turns"][r] for r in turns))
+        intents[role]=request
+        if not take(role+"-transport.json"):
+            return set(turns.values())
+        if role=="manager":
+            break
+        note=role+".md"
+        if note in names:
+            used.add(note)
+            raw=read(p/note)
+            require(len(raw)<=8192 and raw.decode().strip())
+        if not take(role+".json"):
+            return set(turns.values())
+        ack=obj(p/(role+".json"))
+        require(set(ack)=={"event","next"} and ack["event"]==p.name and type(ack["next"]) is bool)
+        require(ack["next"] is (note in used))
+        if not take(role+"-verified.json"):
+            return set(turns.values())
+        proof=verified(p,role,tx)
+        require(set(proof)=={"at","turn","receipt","advance","evidence"}
+                and _hash(proof["turn"]) not in request["turns"].values()
+                and proof["turn"] not in turns.values())
+        at=proof["at"]
+        turns[role]=proof["turn"]
+        if proof["advance"]:
+            require(note in used and proof["evidence"]==_sha(raw))
+        else:
+            require(proof["evidence"] is None and note not in used)
+        if role==first:
+            counts["first"]+=1
+        if not proof["advance"]:
+            if take("finished.json"):
+                finish=obj(p/"finished.json")
+                require(names==used and finish["status"]=="quiet")
+                _ordered(finish,at)
+            return set(turns.values())
+    if not take("closed.json"):
+        return set(turns.values())
+    ack=obj(p/"closed.json")
+    require(set(ack)=={"event","closed"} and ack["event"]==p.name and ack["closed"] is True)
+    files={k:_sha(read(p/k)) for k in used}
+    if not take("tail.json"):
+        return set(turns.values())
+    tail=obj(p/"tail.json")
+    require(set(tail)=={"event","files","once","at","tick"} and tail["event"]==p.name
+            and tail["once"]==_sha(read(p.parents[1]/"once.json")) and tail["files"]==files
+            and number(tail["tick"])>=scan["tick"]
+            and abs(number(tail["at"])-tail["tick"]-once["at"]+once["tick"])<5)
+    at=_ordered(tail,tx)
+    require(max(at,tail["tick"]+once["at"]-once["tick"])<deadline)
+    if not take("resume-proof.json"):
+        return set(turns.values())
+    finished=None
+    if take("finished.json"):
+        finish=obj(p/"finished.json")
+        require(names==used and finish["status"]=="closed")
+        finished=_ordered(finish,at)
+        counts["closed"]+=1
+    return _native_chain(obj(p/"resume-proof.json"),scan,intents,turns,messages,targets,deadline,finished)
+
+
+def _single(p,scan,n,counts,window):
     require(set(scan)=={"at","tick","allow","busy","turns"} and scan["allow"] is True
             and number(scan["tick"]) is not None and scan["tick"]>=0 and scan["at"]>0)
     _position(scan)
     names={f.name for f in p.iterdir()}
+    if window:
+        # Never descend into independent work products or use them as evidence.
+        for name in names & {"work","ceo-evidence"}:
+            st=(p/name).lstat()
+            require(stat.S_ISDIR(st.st_mode) and st.st_uid==os.getuid())
+            names.remove(name)
+        require("result.json" in names or names=={"scan.json"})
+    else:
+        _legacy_notes(p)
     roles=("ceo","liaison","manager","worker","dynamic")
     evidence={r+s+".json" for r in roles for s in ("","-intent","-transport","-verified")}
     present=names & (evidence|{"finished.json","closed.json"})
@@ -376,6 +603,8 @@ def _single(p,scan,n,counts):
         return
     record=obj(p/"result.json")
     at=_ordered(record,scan["at"])
+    if window:
+        require(at<window[2])
     role,route=record.pop("first_role"),record.pop("route")
     del record["at"]
     require(type(record["seq"]) is int and record["seq"]==n)
@@ -384,10 +613,24 @@ def _single(p,scan,n,counts):
     if finish is not None:
         require(set(finish)=={"at","status"})
         _ordered(finish,at)
+        if window:
+            require(finish["at"]<window[2])
     require(type(status) is str and status)
     if route=="none":
         require(role is None and not routes and present<={"finished.json"}
                 and (finish is None or finish["status"]=="no_send"))
+        require(status in ("candidate","quiet","busy","direct","unavailable"))
+        if status=="direct":
+            require(record.get("local_inference") is False and "sample" in record)
+        if window:
+            require(names<={"scan.json","result.json","finished.json"})
+        if record.get("diag",{}).get("stage")=="complete" and record.get("reason")!="seen":
+            diag=record["diag"]
+            a,b=("ceo","liaison") if n%2 else ("liaison","ceo")
+            require(status in ("quiet","candidate") and set(diag)=={"stage",a,b}
+                    and diag[a] in ("candidate","quiet") and diag[b]==status
+                    and {"sample","sha256","file"}<=record.keys())
+            counts["localComplete"]+=1
         if "local_inference" in record:
             require(record["local_inference"] is False and "diag" not in record)
         if {"sample","sha256","file"} & record.keys():
@@ -416,8 +659,14 @@ def _single(p,scan,n,counts):
         counts["localComplete"]+=1
 
     # Only an ordered prefix is allowed while the producer is publishing files.
+    if window and names=={"scan.json","result.json"}:
+        require(route=="candidate" and status=="candidate")
+        return
     require(routes=={route+".json"})
     digest=_payload(p/(route+".json"),record)
+    if window:
+        require(route=="candidate" and status=="candidate")
+        return _relay(p,scan,role,digest,at,counts,window,names)
     steps=[role+"-intent.json",role+"-transport.json",role+".json",role+"-verified.json",
            "manager-intent.json","manager-transport.json","closed.json","finished.json"]
     quiet=finish is not None and finish["status"]=="quiet"
@@ -455,54 +704,166 @@ def _single(p,scan,n,counts):
             counts["closed"]+=1
 
 
-def observations(window):
-    events=directory(directory(Path(window))/"events")
+def _legacy_notes(p):
+    require(not os.path.lexists(p/"tail.json"))
+    for role in ("ceo","liaison"):
+        note=p/(role+".md")
+        if os.path.lexists(note):
+            st=note.lstat()
+            require(stat.S_ISREG(st.st_mode) and st.st_uid==os.getuid() and st.st_nlink==1)
+
+
+def _legacy(p,scan,n,counts):
+    _legacy_notes(p)
+    for role in ("ceo","liaison"):
+        if os.path.lexists(p/(role+"-verified.json")):
+            require(set(obj(p/(role+"-verified.json")))=={"at","turn","receipt","advance"})
+    if not os.path.lexists(p/"result.json"):
+        return
+    r=obj(p/"result.json")
+    require(type(r["seq"]) is int and r["seq"]==n and r["at"]>=scan["at"])
+    diag=r.get("diag",{})
+    first,last=("ceo","liaison") if n%2 else ("liaison","ceo")
+    complete=(diag.get("stage")=="complete" and r["status"] in ("candidate","quiet")
+              and diag.get(first) in ("candidate","quiet") and diag.get(last)==r["status"])
+    if complete:
+        counts["localComplete"]+=1
+    if r["route"] not in ("candidate","review"):
+        return
+    require(complete and number(r["at"]) is not None)
+    role=r.get("first_role","ceo" if r["route"]=="candidate" else "liaison")
+    require(role in ("ceo","liaison") and (role=="ceo" or r["route"]=="review"))
+    # A new first-hop snapshot cannot be downgraded by stripping scan.busy.
+    intent=p/(role+"-intent.json")
+    if os.path.lexists(intent):
+        require("busy" not in obj(intent))
+    if not os.path.lexists(p/(role+"-verified.json")):
+        return
+    proof=verified(p,role,r["at"])
+    counts["first"]+=1
+    if proof["advance"] and os.path.lexists(p/"finished.json"):
+        finish=obj(p/"finished.json")
+        if finish["status"]=="closed":
+            other="liaison" if role=="ceo" else "ceo"
+            second=verified(p,other,proof["at"])
+            ack=obj(p/"closed.json")
+            require(second["advance"] and second["turn"]!=proof["turn"] and
+                    number(finish["at"])>=second["at"] and set(ack)=={"event","closed"}
+                    and ack["event"]==p.name and ack["closed"] is True)
+            counts["closed"]+=1
+
+
+def _revision(p):
+    # A single invocation shares no mutable cache with other snapshot readers.
+    return {f.name:(s.st_ino,s.st_size,s.st_ctime_ns,s.st_mtime_ns)
+            for f in p.iterdir() for s in [f.lstat()]}
+
+
+def _coverage(root):
+    root=directory(Path(root))
+    events=directory(root/"events")
+    marker=_revision(root)
+    window,limit=_window(root)
     counts=dict(scans=0,localComplete=0,first=0,closed=0)
-    for n in range(1,193):
-        p=events/f"{n:02d}"
-        if not os.path.lexists(p):
+    info=dict(alias="configured",protocol="window-1" if window else "legacy",
+              limit=limit,counts=counts,found=0,rejected=0,unsupported=0,pending=0,
+              gaps=0,noSend=0,oldLocal=0,start=None,end=None,lastAt=None)
+    if window:
+        info.update(fromAt=stamp(window[0]["start"]),untilAt=stamp(window[0]["end"]))
+    listing=_revision(events)
+    accepted=[]
+    slots=defaultdict(list)
+    for name in listing:
+        path=events/name
+        if re.fullmatch("[0-9]{1,6}",path.name) and 1<=int(path.name)<=limit:
+            slots[int(path.name)].append(path)
+        else:
+            info["unsupported"]+=1
+    info["found"]=sum(map(len,slots.values()))+info["unsupported"]
+    if slots:
+        info.update(start=min(slots),end=max(slots),gaps=max(slots)-min(slots)+1-len(slots))
+    seen=set()
+    last=None
+    expired=window and stamp(wiki.now())>=info["untilAt"]
+    info["unfinished"]=0
+    info["notSentReasons"]={}
+    info["missing"]=[i for i in range(min(slots),max(slots)) if i not in slots] if slots else []
+    for n,paths in sorted(slots.items()):
+        if len(paths)!=1 or paths[0].name!=f"{n:02d}":
+            info["rejected"]+=len(paths)
             continue
-        directory(p)
-        scan=obj(p/"scan.json")
-        require(number(scan["at"]) is not None)
-        counts["scans"]+=1
-        if "busy" in scan:
-            _single(p,scan,n,counts)
+        p=paths[0]
+        delta=dict.fromkeys(counts,0)
+        before=None
+        try:
+            before=_revision(directory(p))
+            if not before:
+                info["pending"]+=1
+                continue
+            scan=obj(p/"scan.json")
+            at=number(scan["at"])
+            require(at is not None and 0<=at<=253402300799)
+            delta["scans"]=1
+            hits=set()
+            tick=None
+            if window:
+                tick=number(scan["tick"])
+                require(at>=window[1]["at"] and tick>=window[1]["tick"]
+                        and abs(at-tick-window[1]["at"]+window[1]["tick"])<5
+                        and max(at,tick+window[1]["at"]-window[1]["tick"])<window[2])
+                interval=window[0]["day"]["interval_seconds"]
+                require(not last or (at-last[0]>=interval and tick-last[1]>=interval))
+            if "busy" in scan:
+                hits=_single(p,scan,n,delta,window) or set()
+                require(not hits & seen)
+            else:
+                require(not window)
+                _legacy(p,scan,n,delta)
+            result=obj(p/"result.json") if "result.json" in before else {}
+            unsent=result.get("route")=="none"
+            if before!=_revision(p):
+                info["pending"]+=1
+                continue
+            seen.update(hits)
+            last=(at,tick)
+            accepted.append((p,before,delta,unsent,result.get("reason"),"busy" in scan,at))
+        except ERRORS:
+            try:
+                changing=before is not None and before!=_revision(p)
+            except ERRORS:
+                changing=True
+            info["pending" if changing else "rejected"]+=1
+    # Recheck earlier contributions after reading the entire segment.
+    for p,before,delta,unsent,reason,single,at in accepted:
+        try:
+            stable=before==_revision(directory(p))
+        except ERRORS:
+            stable=False
+        if not stable:
+            info["pending"]+=1
             continue
-        if not os.path.lexists(p/"result.json"):
-            continue
-        r=obj(p/"result.json")
-        require(type(r["seq"]) is int and r["seq"]==n and r["at"]>=scan["at"])
-        diag=r.get("diag",{})
-        first,last=("ceo","liaison") if n%2 else ("liaison","ceo")
-        complete=(diag.get("stage")=="complete" and r["status"] in ("candidate","quiet")
-                  and diag.get(first) in ("candidate","quiet") and diag.get(last)==r["status"])
-        if complete:
-            counts["localComplete"]+=1
-        if r["route"] not in ("candidate","review"):
-            continue
-        require(complete and number(r["at"]) is not None)
-        role=r.get("first_role","ceo" if r["route"]=="candidate" else "liaison")
-        require(role in ("ceo","liaison") and (role=="ceo" or r["route"]=="review"))
-        # A new first-hop snapshot cannot be downgraded by stripping scan.busy.
-        intent=p/(role+"-intent.json")
-        if os.path.lexists(intent):
-            require("busy" not in obj(intent))
-        if not os.path.lexists(p/(role+"-verified.json")):
-            continue
-        proof=verified(p,role,r["at"])
-        counts["first"]+=1
-        if proof["advance"] and os.path.lexists(p/"finished.json"):
-            finish=obj(p/"finished.json")
-            if finish["status"]=="closed":
-                other="liaison" if role=="ceo" else "ceo"
-                second=verified(p,other,proof["at"])
-                ack=obj(p/"closed.json")
-                require(second["advance"] and second["turn"]!=proof["turn"] and
-                        number(finish["at"])>=second["at"] and set(ack)=={"event","closed"}
-                        and ack["event"]==p.name and ack["closed"] is True)
-                counts["closed"]+=1
-    return counts if counts["scans"] else None
+        for k in counts:
+            counts[k]+=delta[k]
+        if unsent:
+            info["noSend"]+=1
+            key=reason if reason in ("seen","changed") else "unknown"
+            reasons=info["notSentReasons"]
+            reasons[key]=reasons.get(key,0)+1
+        info["oldLocal"]+=delta["localComplete"] if not unsent or not single else 0
+        info["unfinished" if expired else "pending"]+=int("finished.json" not in before)
+        info["lastAt"]=at
+    require(listing.keys()==_revision(events).keys())
+    final=_revision(root)
+    require(all(marker.get(k)==final.get(k) for k in
+                ("once.json","config.json","pins.json","night","personal_scout.py","local_models.py")))
+    info["partial"]=any(info[k] for k in ("rejected","unsupported","gaps","pending","unfinished"))
+    return info
+
+
+def observations(window):
+    info=_coverage(window)
+    return None if info["rejected"] or info["unsupported"] or info["gaps"] else info["counts"]
+
 
 
 def organizations(c,teams,items,reserved,active):
@@ -624,13 +985,18 @@ def snapshot(c,meter_path=None):
     active=set()
     receipts=[]
     incomplete=False
-    obs=None
+    obs=coverage=None
     local={}
     organizations(c,teams,items,reserved,active)
     if runtime in teams and "window" in c:
         try:
-            obs=observations(c["window"])
+            coverage=_coverage(c["window"])
+            if coverage["rejected"] or coverage["unsupported"] or coverage["gaps"]:
+                teams[runtime]["issues"]+=1
+            else:
+                obs=coverage["counts"]
         except ERRORS:
+            coverage={"unavailable":True}
             teams[runtime]["issues"]+=1
 
     def issue(owner):
@@ -732,5 +1098,5 @@ def snapshot(c,meter_path=None):
             team["state"]="error"
         elif t in active:
             team["state"]="empty"
-    return dict(**report,asOf=wiki.now(),teams=list(teams.values()),observations=obs,
+    return dict(**report,asOf=wiki.now(),teams=list(teams.values()),observations=obs,windowCoverage=coverage,
                 items=sorted(items.values(),key=lambda r:(r["at"],key(r)),reverse=True))
