@@ -1,38 +1,72 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RSI · 迭代工作台</title>
-<link rel="stylesheet" href="/style.css">
-<script defer src="/app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>RSI · 迭代工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
 </head>
 <body>
-<header>
-  <div class="wrap top">
-    <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#08776e"/><path d="M8 20 18 10l10 10m-20 6 10-10 10 10" fill="none" stroke="#fff" stroke-width="3"/><path d="M23 9h6v6" fill="none" stroke="#92ead1" stroke-width="2"/></svg>RSI<span>迭代工作台</span></div>
-    <div class="updates"><span id="sync" role="status">正在获取数据…</span><button id="refresh"></button></div>
-  </div>
-</header>
-<main class="wrap">
-  <div id="notice" role="alert" hidden></div>
-  <div class="heading"><h1 id="heading">迭代总览</h1><span id="time"></span></div>
-  <section aria-label="当前筛选汇总" id="stats"></section>
-  <div class="layout">
-    <aside><nav class="panel" aria-label="团队选择"><h2>团队<span id="teamCount"></span></h2><div id="teams"></div></nav>
-      <section id="observations" class="panel" hidden></section>
-    </aside>
-    <section class="panel ledger" aria-label="迭代记录">
-      <div class="filters">
-        <label class="search"><span id="glass"></span><input type="search" id="search" placeholder="搜索改动、指标、证据…" aria-label="搜索记录"></label>
-        <select id="round" aria-label="轮次"><option value="">全部轮次</option></select>
-        <select id="decision" aria-label="决定"><option value="">全部决定</option></select>
-        <button id="reset" disabled></button>
+  <header><div class="bar">
+    <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect x="0" width="36" height="36" rx="10" fill="#4056d7"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.45"><path d="M7.6 18a10.4 10.4 0 0 1 18.8-6l1-4.7m-1 4.7-4.6-.4" stroke="#fff"/><path d="M28.4 18a10.4 10.4 0 0 1-18.8 6l-1 4.7m1-4.7 4.6.4" stroke="#a9eadf"/><path d="m13.8 18.2 2.9 2.7 5.9-6.3" stroke="white"/></g></svg><b>RSI</b>改进看板</div>
+    <nav id="views" aria-label="切换视图">
+      <button data-view="overview">改进总览</button>
+      <button data-view="goals" aria-current="page">目标与成效</button>
+      <button data-view="tokens">Token 用量</button>
+    </nav>
+    <div class="sync"><span id="sync">正在读取</span><time id="time"></time></div>
+    <button class="square" id="refresh" data-icon="RefreshCw" title="立即刷新 · 每 30 秒自动刷新" aria-label="刷新"></button>
+  </div></header>
+  <main id="main">
+    <div class="scope">
+      <h1 id="heading">目标与成效</h1><span id="scopeCount"></span>
+      <select id="teams" aria-label="团队"></select>
+      <div id="days" role="group" aria-label="按本机更新日期"></div>
+    </div>
+    <div id="notice" role="alert" hidden></div>
+    <section aria-label="迭代概况" id="stats" hidden></section>
+    <div id="work"><section class="ledger" aria-labelledby="listTitle">
+      <div class="tools">
+        <h2 id="listTitle">迭代记录</h2>
+        <select id="goalSort" aria-label="目标排序"><option value="amount">已知用量优先</option><option value="recent">最近更新</option><option value="first">最早更新</option><option value="group">按轮次分组</option></select>
+        <label class="search" data-icon="Search">
+          <input type="search" id="search" placeholder="搜索迭代…" aria-label="搜索迭代、指标或证据" autocomplete="off">
+          <kbd>/</kbd>
+        </label>
+        <div class="filterWrap">
+          <button id="filter" class="outline" aria-controls="filters" aria-expanded="false" data-icon="SlidersHorizontal">筛选<span hidden id="filterCount"></span></button>
+          <div id="filters" hidden>
+            <label>轮次<select id="round"><option value="">全部轮次</option></select></label>
+            <label>决定<select id="decision"><option value="">全部决定</option></select></label>
+            <label>排列顺序<select id="sort"><option value="recent">最近更新优先</option><option value="first">最早更新优先</option><option value="amount">已知 Token 从高到低</option></select></label>
+            <div><button id="reset">重置</button><button class="primary" id="done">完成</button></div>
+          </div>
+        </div>
       </div>
+      <div id="choices" hidden></div>
       <div id="records" aria-busy="true"><div class="empty">正在读取本机记录…</div></div>
     </section>
-  </div>
-  <footer>本机只读 · 每 30 秒刷新<span>仅统计已接入的迭代记录</span></footer>
-</main>
+    <section id="gside" class="ledger" aria-label="目标详情" hidden></section></div>
+    <footer><button id="observations" hidden>本机调度</button><span id="count" aria-live="polite"></span><span>每 30 秒自动刷新</span></footer>
+  </main>
+
+  <dialog id="drawer" aria-labelledby="drawerTitle">
+    <div class="drawerBar">
+      <b id="drawerTitle">迭代详情</b>
+      <span id="position"></span>
+      <button class="square" id="prev" data-icon="ChevronLeft" aria-label="上一项" title="上一项"></button>
+      <button class="square" id="next" data-icon="ChevronRight" aria-label="下一项" title="下一项"></button>
+      <button class="square" id="close" data-icon="X" aria-label="关闭详情" title="关闭 (Esc)" autofocus></button>
+    </div>
+    <div id="detailHeader"></div>
+    <div id="tabs" role="tablist" aria-label="详情">
+      <button role="tab" id="summary" aria-controls="pane">改动与结果</button>
+      <button role="tab" id="cost" aria-controls="pane">Token 用量</button>
+      <button role="tab" id="evidence" aria-controls="pane">证据轨迹</button>
+    </div>
+    <div class="detail" id="pane" tabindex="0"></div>
+  </dialog>
 </body>
 </html>

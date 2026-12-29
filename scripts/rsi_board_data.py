@@ -8,10 +8,12 @@ import math
 import os
 from pathlib import Path
 import re
+import runpy
 import stat
 import sys
 import unicodedata
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"python/src/codex_team_context"))
 import personal_improve as imp
 import personal_wiki as wiki
@@ -97,12 +99,18 @@ def config(path):
     require(type(c["port"]) is int and 1024<=c["port"]<=65535)
     ident(c["runtimeTeam"])
     require(type(c.get("orgs",{})) is dict)
-    for team,path in c.get("orgs",{}).items():
+    for team,org_path in c.get("orgs",{}).items():
         ident(team)
-        require(type(path) is str and Path(path).is_absolute())
+        require(type(org_path) is str and Path(org_path).is_absolute())
     require(isinstance(c.get("roots",{}),dict) and isinstance(c.get("overrides",{}),dict))
     for p in [c["registry"],*(c[k] for k in ("org","window","pack") if k in c),*c.get("roots",{}).values()]:
         require(Path(p).is_absolute())
+    # Bind only at the explicitly configured local board. Incoming JSON
+    # cannot override the accounting source or the installed HTTP entry.
+    if path.name=="config.json" and os.path.lexists(path.with_name("meter.json")):
+        c["_meter_path"]=path.with_name("meter.json")
+    if path.name=="config.json" and os.path.lexists(path.with_name("methods.json")):
+        c["_methods_path"]=path.with_name("methods.json")
     return c
 
 
@@ -156,12 +164,29 @@ def item(row):
     return result
 
 
-def native(data,folder,name,team,overrides):
+def check_method(path,org,team,page,rows):
+    # Private board policy. Never take authority from an item, pack or Wiki text.
+    policy=obj(path)
+    require(set(policy)=={"team","binding","since","history","enabled"})
+    require(policy["enabled"] is True and policy["team"]==team and type(policy["history"]) is dict)
+    threads=obj(org/"binding.json")["threads"]
+    require(set(threads)=={"manager","ceo","liaison"} and len(set(threads.values()))==3)
+    require(wiki.fingerprint([str(org),threads])==policy["binding"])
+    require(page["scope"]=="shared" and page["kind"]=="method" and page["author"] in imp.ROLES)
+    require(page["author"]==rows[0]["actor"] and rows[1]["request"]["op"]=="plan")
+    return policy
+
+
+def native(data,folder,name,team,overrides,methods=None):
     rows,pin=imp.read_record(wiki,folder,name)
     ref=rows[0]["request"]["source"]
     require(pin and imp.current(wiki,data,ref)==pin)
     page=wiki.load_page(data/ref["scope"]/(ref["id"]+".md"),ref["scope"])[-1]
-    require(page["kind"]=="research" and wiki.fingerprint(page)==pin)
+    require(wiki.fingerprint(page)==pin)
+    method=None
+    if page["kind"]!="research":
+        require(methods is not None and not overrides and len(rows)>=2)
+        method=check_method(methods,data.parent,team,page,rows)
     requests={r["request"]["op"]:r["request"] for r in rows}
     plan=requests.get("plan",{})
     trial=requests.get("measure",{})
@@ -177,15 +202,24 @@ def native(data,folder,name,team,overrides):
                 metric=plan.get("metric"),change=plan.get("change"),before=plan.get("before"),
                 direction=plan.get("direction"),after=trial.get("after"),guard=trial.get("guard"),
                 decision=end.get("choice"),reason=end.get("reason"))
+    if "unit" in plan:
+        record["unit"]=plan["unit"]
     require(type(overrides) is dict)
     for k in ("round","title","unit","sample","scope","change","metric","reason"):
         if k in overrides:
             record[k]=overrides[k]
     from rsi_board_notes import describe
-    return item(describe(record,rows,overrides))
+    result=item(describe(record,rows,overrides))
+    if method is not None:
+        require(match)
+        result["_method"]=(method,wiki.fingerprint([rows,pin]))
+    result["_nativePin"]=wiki.fingerprint([rows[:2],pin])
+    result["_unitAbsent"]="unit" not in record
+    result["_metricMismatch"]=record["metric"]!=plan.get("metric")
+    return result
 
 
-def native_items(org,team,items,reserved,overrides):
+def native_items(org,team,items,reserved,overrides,methods=None):
     data=imp.private(org/"data")
     fd=os.open(data,os.O_DIRECTORY|os.O_RDONLY|os.O_NOFOLLOW)
     try:
@@ -200,7 +234,7 @@ def native_items(org,team,items,reserved,overrides):
             reserved.add((team["id"],p.stem))
             try:
                 require(p.lstat().st_size<=LIMIT)
-                record=native(data,folder,p.stem,team["id"],overrides.get(p.stem,{}))
+                record=native(data,folder,p.stem,team["id"],overrides.get(p.stem,{}),methods)
                 items[key(record)]=record
             except ERRORS:
                 team["issues"]+=1
@@ -272,6 +306,155 @@ def verified(event,role,after):
     return proof
 
 
+def _hash(value):
+    require(type(value) is str and re.fullmatch("[0-9a-f]{64}",value))
+    return value
+
+
+def _position(row):
+    turns,busy=row["turns"],row["busy"]
+    require(type(turns) is dict and set(turns)=={"ceo","liaison","manager","worker","dynamic"})
+    require(len({_hash(v) for v in turns.values()})==5)
+    require(type(busy) is list and len(busy)==len(set(busy)) and set(busy)<=turns.keys())
+
+
+def _ordered(row,after):
+    at=number(row["at"])
+    require(at is not None and at>=after)
+    return at
+
+
+def _delivery(p,role,route,digest,after):
+    intent=obj(p/(role+"-intent.json"))
+    require(set(intent)=={"at","turns","busy","message","target",route})
+    _position(intent)
+    require(role not in intent["busy"] and intent[route]==digest)
+    _hash(intent["message"])
+    _hash(intent["target"])
+    start=_ordered(intent,after)
+    path=p/(role+"-transport.json")
+    if not os.path.lexists(path):
+        return intent,None
+    tx=obj(path)
+    require(set(tx)=={"at","exitCode","stdout_sha256","stderr_sha256"}
+            and type(tx["exitCode"]) is int and tx["exitCode"]==0)
+    _hash(tx["stdout_sha256"])
+    _hash(tx["stderr_sha256"])
+    return intent,_ordered(tx,start)
+
+
+def _payload(path,record):
+    raw=read(path)
+    payload=json.loads(raw.decode(),object_pairs_hook=imp.unique)
+    require(type(payload) is dict)
+    if record["status"]=="candidate":
+        fields={"roles","evidence","line","issue","check"}
+        require(set(payload)==set(record)|fields)
+        require(payload["roles"]==(["ceo","liaison"] if record["seq"]%2 else ["liaison","ceo"]))
+        require(type(payload["line"]) is int and payload["line"]>0)
+        require(all(type(payload[k]) is str and payload[k].strip() for k in ("issue","check")))
+        require(payload["evidence"][record["file"]]==record["sha256"])
+        for value in payload["evidence"].values():
+            _hash(value)
+        payload={k:payload[k] for k in record}
+    # Equality must distinguish JSON true from 1 and 1.0 from 1.
+    require(json.dumps(payload,sort_keys=True)==json.dumps(record,sort_keys=True))
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _single(p,scan,n,counts):
+    require(set(scan)=={"at","tick","allow","busy","turns"} and scan["allow"] is True
+            and number(scan["tick"]) is not None and scan["tick"]>=0 and scan["at"]>0)
+    _position(scan)
+    names={f.name for f in p.iterdir()}
+    roles=("ceo","liaison","manager","worker","dynamic")
+    evidence={r+s+".json" for r in roles for s in ("","-intent","-transport","-verified")}
+    present=names & (evidence|{"finished.json","closed.json"})
+    routes=names & {"review.json","candidate.json"}
+    if "result.json" not in names:
+        require(not present and len(routes)<=1)
+        return
+    record=obj(p/"result.json")
+    at=_ordered(record,scan["at"])
+    role,route=record.pop("first_role"),record.pop("route")
+    del record["at"]
+    require(type(record["seq"]) is int and record["seq"]==n)
+    status=record["status"]
+    finish=obj(p/"finished.json") if "finished.json" in names else None
+    if finish is not None:
+        require(set(finish)=={"at","status"})
+        _ordered(finish,at)
+    require(type(status) is str and status)
+    if route=="none":
+        require(role is None and not routes and present<={"finished.json"}
+                and (finish is None or finish["status"]=="no_send"))
+        if "local_inference" in record:
+            require(record["local_inference"] is False and "diag" not in record)
+        if {"sample","sha256","file"} & record.keys():
+            _hash(record["sample"])
+            _hash(record["sha256"])
+            require(re.fullmatch(r"python/src/codex_team_context/[a-z_]+\.py",record["file"]))
+        return
+
+    require(role in ("ceo","liaison") and route in ("review","candidate"))
+    base={"seq","status","sha256","sample","file"}
+    _hash(record["sha256"])
+    _hash(record["sample"])
+    require(re.fullmatch(r"python/src/codex_team_context/[a-z_]+\.py",record["file"]))
+    if status=="direct":
+        require(route=="review" and set(record)==base|{"local_inference"}
+                and record["local_inference"] is False)
+    else:
+        require((route,status) in (("review","quiet"),("candidate","candidate")))
+        if "lead_line" in record:
+            require(status=="quiet" and type(record["lead_line"]) is int and record["lead_line"]>0)
+            base.add("lead_line")
+        diag=record["diag"]
+        first,last=("ceo","liaison") if n%2 else ("liaison","ceo")
+        require(set(record)==base|{"diag"} and set(diag)=={"stage",first,last}
+                and diag["stage"]=="complete" and diag[first] in ("candidate","quiet") and diag[last]==status)
+        counts["localComplete"]+=1
+
+    # Only an ordered prefix is allowed while the producer is publishing files.
+    require(routes=={route+".json"})
+    digest=_payload(p/(route+".json"),record)
+    steps=[role+"-intent.json",role+"-transport.json",role+".json",role+"-verified.json",
+           "manager-intent.json","manager-transport.json","closed.json","finished.json"]
+    quiet=finish is not None and finish["status"]=="quiet"
+    if quiet:
+        steps=steps[:4]+["finished.json"]
+    require(present==set(steps[:len(present)]))
+    if not present:
+        return
+    request,tx=_delivery(p,role,route,digest,at)
+    if len(present)<4:
+        if len(present)==3:
+            receipt=obj(p/(role+".json"))
+            require(set(receipt)=={"event","next"} and receipt["event"]==p.name and type(receipt["next"]) is bool)
+        return
+    proof=verified(p,role,tx)
+    require(set(proof)=={"at","turn","receipt","advance"}
+            and _hash(proof["turn"]) not in request["turns"].values())
+    counts["first"]+=1
+    if len(present)==4:
+        return
+    if quiet:
+        require(not proof["advance"])
+        _ordered(finish,proof["at"])
+        return
+    require(proof["advance"])
+    manager,tx=_delivery(p,"manager",route,digest,proof["at"])
+    require(manager["target"]!=request["target"] and manager["message"]!=request["message"]
+            and manager["turns"][role]!=request["turns"][role])
+    if len(present)>=7:
+        closed=obj(p/"closed.json")
+        require(set(closed)=={"event","closed"} and closed["event"]==p.name and closed["closed"] is True)
+        if finish is not None:
+            require(finish["status"]=="closed")
+            _ordered(finish,tx)
+            counts["closed"]+=1
+
+
 def observations(window):
     events=directory(directory(Path(window))/"events")
     counts=dict(scans=0,localComplete=0,first=0,closed=0)
@@ -283,6 +466,9 @@ def observations(window):
         scan=obj(p/"scan.json")
         require(number(scan["at"]) is not None)
         counts["scans"]+=1
+        if "busy" in scan:
+            _single(p,scan,n,counts)
+            continue
         if not os.path.lexists(p/"result.json"):
             continue
         r=obj(p/"result.json")
@@ -298,6 +484,10 @@ def observations(window):
         require(complete and number(r["at"]) is not None)
         role=r.get("first_role","ceo" if r["route"]=="candidate" else "liaison")
         require(role in ("ceo","liaison") and (role=="ceo" or r["route"]=="review"))
+        # A new first-hop snapshot cannot be downgraded by stripping scan.busy.
+        intent=p/(role+"-intent.json")
+        if os.path.lexists(intent):
+            require("busy" not in obj(intent))
         if not os.path.lexists(p/(role+"-verified.json")):
             continue
         proof=verified(p,role,r["at"])
@@ -344,13 +534,84 @@ def organizations(c,teams,items,reserved,active):
         try:
             require(t not in failed)
             overrides=c.get("overrides",{}) if t==runtime else {}
-            native_items(next(iter(paths)),teams[t],items,reserved,overrides)
+            methods=c.get("_methods_path") if t==runtime else None
+            native_items(next(iter(paths)),teams[t],items,reserved,overrides,methods)
             active.add(t)
         except ERRORS:
             teams[t].update(state="error",issues=teams[t]["issues"]+1)
 
 
-def snapshot(c):
+def method_goal(guard,row,doc,projected,date):
+    policy,checksum=guard
+    times=[date(h["at"]) for h in row["history"]]
+    frozen=date(doc["frozenAt"])
+    require(times==sorted(times) and times[1]<=frozen and (len(times)<3 or frozen<=times[2]))
+    require(not doc["conflict"] and projected["state"]!="conflict")
+    require(all(row[k]==projected[k] for k in ("metric","before","direction")))
+    # A past decision needs its own exact grant. New plans need no per-ID list.
+    if row["id"] in policy["history"] or times[0]<date(policy["since"]):
+        require(policy["history"][row["id"]]==wiki.fingerprint([checksum,doc]))
+
+
+def outcomes(c,registry,items,local,issue):
+    module=Path(__file__).resolve().with_name("rsi_goals.py")
+    helpers=None
+    def label(value,limit):
+        require(clean(value,limit)==value and value)
+    for k,row in list(items.items()):
+        method=row.pop("_method",None)
+        native=row.pop("_nativePin",None)
+        absent=row.pop("_unitAbsent",False)
+        mismatch=row.pop("_metricMismatch",False)
+        team,rnd,name=k
+        try:
+            if team not in c.get("roots",{}) or (not native and k not in local):
+                require(method is None)
+                continue
+            root=directory(Path(c["roots"][team]))
+            if not module.exists():
+                require(method is None)
+                continue
+            if helpers is None:
+                helpers=runpy.run_path(str(module))
+            keydata=dict(team=team,round=rnd,id=name)
+            path=root/helpers["filename"](keydata)
+            if not os.path.lexists(path):
+                require(method is None)
+                continue
+            require(root.stat().st_mode & 0o777 == 0o700)
+            doc=helpers["unpack"](obj(path),keydata)
+            if doc["withdrawn"]:
+                require(method is None)
+                continue
+            t,=(r for r in registry["teams"] if r["id"]==team)
+            m,=(m for m in t["members"] if m["role"]=="Manager")
+            b=m["binding"]
+            require(m["id"]==t["leaderMemberId"] and m["lifecycle"]=="active" and b["hostId"]=="local")
+            require(sum(x["binding"]["threadId"]==b["threadId"] for z in registry["teams"] for x in z["members"])==1)
+            require(doc["binding"]==helpers["digest"]([team,m["id"],b["threadId"],b.get("revision"),
+                                                    c["registry"],registry.get("registryId")]))
+            require(doc["native"]==bool(native) and doc["anchor"]==(native or local[k]))
+            if native:
+                org=c.get("orgs",{}).get(team) or c["org"]
+                require(obj(Path(org)/"binding.json")["threads"]["manager"]==b["threadId"])
+            measurement=row
+            if native:
+                measurement=dict(row,_metricMismatch=mismatch)
+                if absent:
+                    measurement.pop("unit")
+            row["outcome"]=helpers["project"](doc,measurement,label)
+            if method is not None:
+                method_goal(method,row,doc,row["outcome"],helpers["date"])
+            if native and absent:
+                row["unit"]=helpers["trial_unit"](doc,measurement) or row["unit"]
+        except ERRORS:
+            if method is not None:
+                del items[k]
+            issue(team)
+
+
+def snapshot(c,meter_path=None):
     teams={}
     registry=obj(Path(c["registry"]))
     require(type(registry["teams"]) is list)
@@ -364,6 +625,7 @@ def snapshot(c):
     receipts=[]
     incomplete=False
     obs=None
+    local={}
     organizations(c,teams,items,reserved,active)
     if runtime in teams and "window" in c:
         try:
@@ -404,7 +666,11 @@ def snapshot(c):
                             if (t,name) in reserved or teams[t]["state"]=="error":
                                 teams[t]["issues"]+=1
                                 continue
-                            batch.append((k,item(row)))
+                            value=item(row)
+                            batch.append((k,value))
+                            identity=dict(team=t,round=rnd,id=name)
+                            if owner and p.name==hashlib.sha256(json.dumps(identity).encode()).hexdigest()+".json" and row.get("history"):
+                                local[k]=wiki.fingerprint([row["title"],row["history"][0]["at"]])
                 for k,value in batch:
                     if k in extras and value!=extras[k]:
                         conflicts.add(k)
@@ -426,10 +692,35 @@ def snapshot(c):
         except ERRORS:
             incomplete=True
             issue(runtime if runtime in teams else None)
+    native_keys = set(items)
     items.update(extras)
+    outcomes(c,registry,items,local,issue)
+    native_keys.intersection_update(items)
+    eligible = native_keys | set(local)
+    report,details,waiting = {},{},set()
+    if meter_path is None:
+        meter_path=c.get("_meter_path")
+    if meter_path is not None:
+        try:
+            from rsi_board_meter import collect, rounds
+            charges,joint,details,clashes,status,waiting = collect(
+                obj(meter_path),Path(c['registry']),registry,items,eligible,receipts,Path.home()/'.codex',native_keys)
+            receipts.extend(charges)
+            bad.update(clashes)
+            report.update(meter=status,sharedUsage=joint)
+        except Exception:
+            # Preserve the trusted board during a meter outage. Never expose paths.
+            report.update(meter={"state":"unavailable"},sharedUsage=[])
     for k in account(items,receipts,incomplete,bad):
         if k[0] in teams:
             issue(k[0])
+    if report and report["meter"].get("state")!="unavailable":
+        report["roundUsage"]=rounds(items,report["sharedUsage"])
+    for k in waiting:
+        items[k]["tokens"]["awaitingTerminal"]=True
+    for k,parts in details.items():
+        if items[k]['tokens']['coverage']!='conflict':
+            items[k]['tokens']['breakdown']=parts
     for t,team in teams.items():
         if team["state"]=="error":
             continue
@@ -441,5 +732,5 @@ def snapshot(c):
             team["state"]="error"
         elif t in active:
             team["state"]="empty"
-    return dict(asOf=wiki.now(),teams=list(teams.values()),observations=obs,
+    return dict(**report,asOf=wiki.now(),teams=list(teams.values()),observations=obs,
                 items=sorted(items.values(),key=lambda r:(r["at"],key(r)),reverse=True))

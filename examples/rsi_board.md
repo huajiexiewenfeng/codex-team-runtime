@@ -25,7 +25,18 @@ CONFIG 是已由操作人准备的本人 0600 文件的规范绝对路径。浏�
 }
 ```
 
-registry 仅读取 teams 数组里的 id 和 name，不跟随注册的路径。org 指个人组织根，按只读共享锁核验 data/.improve 下记录的校验和、角色转换、来源当前修订及撤回状态。只接受 team 或 shared 的 research 页，不投影页面、提案正文和原始证据路径。记录损坏、过时或失权时不显示旧内容。轮次默认取计划 proof 路径首个安全段，缺失回退 id。overrides 按原生 id 可指定 round、title、unit、sample、scope、change、metric、reason 的公开摘要，不更改数值和决定。原生 id 预留，不要在包中重建同名项目。
+队伍列表取登记中的 id 和 name。目标投影另核对原 Manager 的角色、绑定和登记版本。org 指个人组织根，按只读共享锁核验 data/.improve 下记录的校验和、角色转换、来源当前修订及撤回状态。默认只接受 team 或 shared 的 research 页，不投影页面、提案正文和原始证据路径。记录损坏、过时或失权时不显示旧内容。轮次默认取计划 proof 路径首个安全段，缺失回退 id。overrides 按原生 id 可指定 round、title、unit、sample、scope、change、metric、reason 的公开摘要，不更改数值和决定。原生 id 预留，不要在包中重建同名项目。
+
+### 共享方法的原生 RSI
+
+有同一台 Mac 上的明确授权后，负责人可在私有 `config.json` 旁配套安装 `methods.json`。只允许配置中的 Runtime 组织，文件权限 0600。该文件与读取器一起纳入本机启动校验，不能放在公开源码中。未启用时仍只读原研究来源。
+
+- `enabled` 必须是真值 true，`team` 与 `runtimeTeam` 相同。`binding` 取本机 `personal_wiki.fingerprint([str(org), threads])`，其中 org 是已核准的组织绝对路径，threads 来自该组织的真实角色绑定。变更绑定后须由原负责人重新核验。
+- `since` 是本次授权开始生效的带时区时间。`history` 为历史项专用映射，默认空对象。旧提案须按原 id 逐项核实，值为 `fingerprint([fingerprint([rows, pin]), doc])`。rows 和 pin 取原生改进记录，doc 取校验后的目标对象。已指定的指纹不允许回退到新提案规则。不能从看板包传入授权。
+- 新提案由 CEO 或 Liaison 自己维护当前有效的 shared 方法页并以本人身份提出。Manager 在原生计划的 proof 中保留轮次前缀，在测量前通过原目标入口冻结目标。不需要在看板重复建项。读端逐次验证原件、页版本、角色、计划与目标对应关系和时间，测量、复看、决定沿原流程更新。提案尚无计划或目标时不会对外显示。禁止为方法项使用 overrides，页面正文和原始凭据不投影。
+- 来源撤回、改版、失权或目标冲突时隐藏该项，保留异常计数，不能用包中同号条目代替。要撤销此类读取，关闭此策略并同步本机发布校验。无需改写原生历史。用量按现有的已授权计量规则读取，缺证据不记零。
+
+### 其他输入
 
 window 指单日 run 目录。只核对 events/01 至 192 已有的扫描、结果、首角色核验及闭合元数据。first 为有首角色 verified 记录的次数，closed 需要结束状态和同号闭合确认。观测缺失或不可核时为 null，不由扫描数推断采纳。issues 是读取或核对时发现的问题数，不等于失败改进数。
 
@@ -52,7 +63,11 @@ roots 按队指定独立目录，每个文件只能属于该队。pack 可指一
 
 每项必填 team、round、id、title、带时区的 ISO 时间 at。标识符为 1–128 个 ASCII 字母、数字、点、下划线或短横，首位仅字母数字。同队同轮同号只显示一次，互相矛盾的版本不展示。数值可为 null。方向 higher 或 lower。同一项附加指标使用 metrics，不另造迭代。只有 stage 为 decide、历史末条为 manager 的 decide 且有安全 ref 才显示决定，可选 keep、withdraw、stop、retry、expired 或 not_adopted。其余待定。仅有历史的包可用以“历史”开头的 scope 标记。
 
-用量只取 receipts。用同一稳定匿名 receiptId 标识同一次用量，即使跨来源也不得换号。source 是安全短标签。total 可由 input 和 output 之和推导，cached 已含于 input，分量不知道就用 null。重复回执只计一次，跨项或数值冲突排除该号并标记 conflict。仅在整项完整且所有分量确知时给每行 complete，否则用 partial。部分数值只代表已知下界，缺失不是零。不会用日总量分摊，也不能识别错误分配的新号或验证导出者身份。
+导入包中的用量只取 receipts。用同一稳定匿名 receiptId 标识同一次用量，即使跨来源也不得换号。source 是安全短标签。total 可由 input 和 output 之和推导，cached 已含于 input，分量不知道就用 null。重复回执只计一次，跨项或数值冲突排除该号并标记 conflict。仅在整项完整且所有分量确知时给每行 complete，否则用 partial。部分数值只代表已知下界，缺失不是零。不会用日总量分摊，也不能识别错误分配的新号或验证导出者身份。
+
+## 已登记 RSI 的自动计量
+
+用户明确授权后，可在本机使用 [Token 计量说明](rsi_meter.md) 的只读方式核对原生用量。随看板发布 scripts/rsi_board_meter.py，单独维护私有策略和校验清单。接口把单项、同轮共用和整轮合计分开，按轮汇总用 roundUsage，避免把共用再加一次。未启用时原回执入口照旧。
 
 ## 离线验证
 

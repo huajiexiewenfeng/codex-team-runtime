@@ -111,4 +111,19 @@ def session(round_id, *, feedback=None):
                 yield record
                 verify()
 
+    goals = _HOME/"rsi_goals.py"
+    if os.path.lexists(goals):
+        raw = _read(goals,code=True)
+        _check(hashlib.sha256(raw).hexdigest()=="2e6c0476b8175c9118ec0b4b6e3b8b61e895278bec26c1de06064aaecf402309")
+        scope = {"__name__":"_rsi_goals"}
+        exec(compile(raw,str(goals),"exec"),scope)
+
+        def verify(job):
+            _check((job.root,job.team,job.round)==(root,team,round_id)
+                   and job.feedback is feedback and _binding()==original)
+
+        def load(path):
+            return json.loads(_read(path),object_pairs_hook=_unique)
+
+        Bound = scope["attach"](Bound,original,verify,_HOME,load,namespace,_read)
     return Bound(root, team, round_id, feedback)
