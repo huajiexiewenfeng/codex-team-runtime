@@ -370,7 +370,7 @@ def _window(root):
     """Only the configured root. Never discover adjacent runs or merge continuations."""
     if not os.path.lexists(root/"once.json"):
         require(not os.path.lexists(root/"pins.json"))
-        return None,192
+        return None,192,None
     once=obj(root/"once.json")
     if "window" not in once:
         require(set(once)=={"pins","at","tick"})
@@ -389,10 +389,10 @@ def _window(root):
         require(_sha(read(file,private=name!="night"))==digest)
     cfg=obj(root/"config.json")
     if "window" not in once:
-        # Sealed personal_night boost changes capacity, never the proof protocol.
+        # Sealed personal_night boost supplies capacity and period, never the proof protocol.
         day=cfg.get("day",{})
         if "intensive" not in day:
-            return None,192
+            return None,192,None
         require(all(stat.S_IMODE(d.lstat().st_mode)==0o700 for d in (root,root/"events")))
         require(type(day) is dict and set(day)=={"intensive","interval_seconds","fresh_every","liaison_first","ceo_review"}
                 and day["intensive"] is True and cfg["max_wakes"] is None
@@ -419,7 +419,7 @@ def _window(root):
                    for k in ("start","end"))
         require(all(d.strftime("%Y-%m-%dT%H:%M:%SZ")==cfg[k] for d,k in ((start,"start"),(end,"end"))))
         require(0<(end-start).total_seconds()<=86400 and once["at"]<end.timestamp())
-        return None,288
+        return None,288,(cfg["start"],cfg["end"])
     day=cfg["day"]
     require(cfg["cloud"] is True and day["interval_seconds"] in (300,1200)
             and day["fresh_every"]==1 and len(set(cfg["threads"].values()))==5)
@@ -428,7 +428,7 @@ def _window(root):
     start,end=(datetime.fromisoformat(stamp(cfg[k]).replace("Z","+00:00")).timestamp()
                for k in ("start","end"))
     require(0<end-start<=86400 and start<=once["at"]<end)
-    return (cfg,once,end),288
+    return (cfg,once,end),288,(stamp(cfg["start"]),stamp(cfg["end"]))
 
 
 def _native_chain(proof,scan,intents,turns,messages,targets,deadline,finished):
@@ -764,13 +764,13 @@ def _coverage(root):
     root=directory(Path(root))
     events=directory(root/"events")
     marker=_revision(root)
-    window,limit=_window(root)
+    window,limit,period=_window(root)
     counts=dict(scans=0,localComplete=0,first=0,closed=0)
     info=dict(alias="configured",protocol="window-1" if window else "legacy",
               limit=limit,counts=counts,found=0,rejected=0,unsupported=0,pending=0,
               gaps=0,noSend=0,oldLocal=0,start=None,end=None,lastAt=None)
-    if window:
-        info.update(fromAt=stamp(window[0]["start"]),untilAt=stamp(window[0]["end"]))
+    if period:
+        info["fromAt"],info["untilAt"]=period
     listing=_revision(events)
     accepted=[]
     slots=defaultdict(list)
@@ -785,7 +785,10 @@ def _coverage(root):
         info.update(start=min(slots),end=max(slots),gaps=max(slots)-min(slots)+1-len(slots))
     seen=set()
     last=None
-    expired=window and stamp(wiki.now())>=info["untilAt"]
+    # Compare UTC instants, not ISO strings with variable fractional precision.
+    expired=period is not None and (
+        datetime.fromisoformat(stamp(wiki.now()).replace("Z","+00:00")) >=
+        datetime.fromisoformat(info["untilAt"].replace("Z","+00:00")))
     info["unfinished"]=0
     info["notSentReasons"]={}
     info["missing"]=[i for i in range(min(slots),max(slots)) if i not in slots] if slots else []

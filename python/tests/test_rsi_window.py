@@ -338,6 +338,8 @@ class Integration(unittest.TestCase):
                 self.assertTrue(c['unavailable'])
             else:
                 self.assertEqual((c['limit'],c['unsupported']),(192,97))
+                self.assertNotIn('fromAt',c)
+                self.assertNotIn('untilAt',c)
 
     def test_quiet_and_unfinished_replay(self):
         t=writer.WindowTest()
@@ -450,3 +452,46 @@ class Integration(unittest.TestCase):
             f.write_bytes(raw)
         (events/"03/ceo.md").write_text("changed")
         rejected()
+
+    def test_legacy_intensive_expiry(self):
+        import test_personal_night
+        t=test_personal_night.Night('test_boost_unknown_no_retry')
+        t.setUp()
+        self.addCleanup(t.doCleanups)
+        t.test_boost_unknown_no_retry()
+        self.cfg=t.base/'board.json'
+        reg=t.base/'registry.json'
+        old.put(reg,teams=[dict(id='demo',name='Demo')])
+        old.put(self.cfg,runtimeTeam='demo',registry=str(reg),port=18999,window=str(t.root))
+
+        def coverage(now='2030-01-02T00:00:01Z'):
+            with writer.patch.object(board.wiki,'now',return_value=now):
+                return self.view()['windowCoverage']
+
+        for now,expired in [('2030-01-01T23:59:59.999999Z',False),
+                            ('2030-01-02T00:00:00Z',True),
+                            ('2030-01-02T08:00:00.000001+08:00',True),
+                            ('2030-01-02T00:00:01Z',True)]:
+            with self.subTest(now=now):
+                c=coverage(now)
+                self.assertEqual((c['pending'],c['unfinished']),(int(not expired),int(expired)))
+                self.assertEqual((c.get('fromAt'),c.get('untilAt')),(t.cfg['start'],t.cfg['end']))
+                self.assertEqual((c['protocol'],c['limit'],c['rejected'],c['partial']),('legacy',288,0,True))
+                self.assertEqual(c['counts'],dict(scans=1,localComplete=1,first=0,closed=0))
+
+        original=board._legacy
+        def changing(p,*args):
+            original(p,*args)
+            (p/'scan.json').touch()
+        with writer.patch.object(board,'_legacy',changing):
+            c=coverage()
+            self.assertEqual((c['pending'],c['unfinished'],c['counts']['scans']),(1,0,0))
+        old.put(t.root/'config.json',**dict(t.cfg,end='2030-01-01T21:00:00Z'))
+        self.assertEqual(coverage(),{'unavailable':True})
+        (t.root/'pins.json').unlink()
+        (t.root/'once.json').unlink()
+        c=coverage()
+        self.assertNotIn('untilAt',c)
+        self.assertNotIn('fromAt',c)
+        self.assertEqual((c['limit'],c['pending'],c['unfinished']),(192,1,0))
+        self.assertEqual(t.sent,['liaison'])
