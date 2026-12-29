@@ -1,11 +1,15 @@
 """Bounded foreground window. Only an authenticated Manager supplies dependencies."""
 import fcntl
 import os
+import stat
 import subprocess
 from pathlib import Path
 
 import personal_flow as flow
 import personal_resume as prior
+
+_FIRST_SEQ = 1  # Fixed production start. A test segment may start at another ordinal.
+
 
 
 def run(n, chain, root, guard, scout):
@@ -31,15 +35,25 @@ def _enter(n, chain, root, guard, scout, restoring):
         w = n.Window(root,cfg)
         events = n.directory(root/"events")
         if restoring:
-            once = n.parse(n.private(root/"once.json"))
-            n.require(once["window"] == 1 and once["pins"] == w.original and
-                      once["at"] <= w.wall and once["tick"] <= w.tick,"drift")
+            raw = n.private(root/"once.json")
+            once = n.parse(raw)
+            n.encode(once)
+            n.require(type(once) is dict and set(once)=={"window","firstSeq","pins","at","tick"}
+                      and type(once["window"]) is int and once["window"] == 2
+                      and type(once["firstSeq"]) is int and 1 <= once["firstSeq"] <= 288
+                      and once["pins"] == w.original and
+                      type(once["at"]) in (int,float) and w.start <= once["at"] <= w.wall
+                      and type(once["tick"]) in (int,float) and 0 <= once["tick"] <= w.tick,"drift")
             w.base = once["at"]-once["tick"]
         w.guard()
         if not restoring:
             n.require(not any(events.iterdir()) and not os.path.lexists(root/"exit.json"),"blocked")
-            n.save(root/"once.json",dict(window=1,pins=w.original,at=w.wall,tick=w.tick))
-        session = _Session(n,chain,w,guard)
+            once = dict(window=2,firstSeq=_FIRST_SEQ,pins=w.original,at=w.wall,tick=w.tick)
+            raw = n.encode(once)
+            n.save(root/"once.json",once)
+        session = _Session(n,chain,w,guard,fd)
+        n.require(session.pins[root/"once.json"] == n.digest(raw),"changed")
+        session.first = once["firstSeq"]
         if restoring:
             return session.restore()
         try:
@@ -54,8 +68,11 @@ def _enter(n, chain, root, guard, scout, restoring):
                 status = str(exc)
             if isinstance(exc, _Unavailable):
                 status = "read_unavailable"
-            n.save(root/"exit.json",dict(status=status,stage=session.stage,at=n.time.time(),
-                                         tick=n.continuous(),tail=session.tail))
+            end = dict(status=status,stage=session.stage,at=n.time.time(),
+                       tick=n.continuous(),tail=session.tail)
+            if status=="read_unavailable" and session.stage=="closed_proof":
+                end.update(seq=int(session.event.name),managerAnchor=session.anchor_digest())
+            n.save(root/"exit.json",end)
             raise
         n.save(root/"exit.json",dict(status=status,at=w.wall))
         return status
@@ -68,7 +85,8 @@ class _Unavailable(RuntimeError):
 
 
 class _Session:
-    def __init__(self,n,chain,w,guard):
+    def __init__(self,n,chain,w,guard,fd):
+        self.lock_fd = fd
         self.n,self.chain,self.w,self.guard = n,chain,w,guard
         self.cfg,self.root = w.cfg,w.root
         self.stage,self.tail = "start",None
@@ -135,17 +153,29 @@ class _Session:
         self.messages = {r:t.replace("{event}",str(self.event)) for r,t in templates.items()}
         self.intents,self.matched = {},{}
 
+    def anchor_digest(self):
+        return self.pins.get(self.event/"manager-anchor.json")
+
+    def bind_manager(self, turn, start):
+        n = self.n
+        n.require(prior._hash(turn) and type(start) in (float,int)
+                  and int(self.intents["manager"]["at"]) <= start <= self.tail_at,"wrong_turn")
+        anchor = dict(event=self.event.name,tail=self.tail,turn=turn,startedAt=start)
+        if self.anchor_digest() is None:
+            self.save("manager-anchor",anchor)
+        else:
+            n.require(n.digest(n.encode(anchor)) == self.anchor_digest(),"wrong_turn")
+
     def proof(self):
         n = self.n
         unstable=0
-        pending=None
         while unstable<5:
             result = self.probe(self.chain.reconcile_window,self.event,self.scan,self.intents,self.messages)
             if self.stage=="closed_proof" and result.get("idle") is False and "pending" in result:
                 hits=result["pending"]
                 n.require(set(hits)==set(self.intents) and all(hits[r]==h for r,h in self.matched.items())
-                          and prior._hash(hits["manager"]) and pending in (None,hits["manager"]),"wrong_turn")
-                pending=hits["manager"]
+                          and prior._hash(hits["manager"]),"wrong_turn")
+                self.bind_manager(hits["manager"],result["startedAt"])
                 self.wait()
                 continue
             if result=={"idle":False} and result["idle"] is False:
@@ -158,7 +188,9 @@ class _Session:
                       and set(hits)==set(self.intents) and len(set(hits.values()))==len(hits)
                       and all(prior._hash(h) and h!=self.intents[r]["turns"][r]
                               and self.matched.get(r,h)==h for r,h in hits.items()),"wrong_turn")
-            n.require(pending is None or pending==hits["manager"],"wrong_turn")
+            if self.stage=="closed_proof":
+                manager, = (row for row in result["chain"]["manager"] if row["turn"]==hits["manager"])
+                self.bind_manager(hits["manager"],manager["startedAt"])
             self.matched = hits.copy()
             return result
         raise _Unavailable(self.stage)
@@ -168,7 +200,7 @@ class _Session:
             if role not in self.intents:
                 for suffix in (".json",".md","-verified.json","-intent.json","-transport.json"):
                     self.n.require(not os.path.lexists(self.event/(role+suffix)),"premature")
-        for name in ("closed","finished","resume-proof","tail"):
+        for name in ("closed","finished","resume-proof","tail","manager-anchor"):
             self.n.require(not os.path.lexists(self.event/(name+".json")),"premature")
 
     def ready(self,role):
@@ -229,21 +261,67 @@ class _Session:
         n.require(ack==dict(event=self.event.name,closed=True) and ack["closed"] is True,"not_closed")
         self.check()
         files={p.name:h for p,h in self.pins.items() if p.parent==self.event}
+        self.tail_at=self.w.wall
         self.save("tail",dict(event=self.event.name,files=files,once=self.pins[self.root/"once.json"],
                               at=self.w.wall,tick=self.w.tick))
         self.tail=self.pins[self.event/"tail.json"]
         self.stage="closed_proof"
-        self.finish()
+        self.finish(recovery_exit=None)
 
-    def finish(self):
+    def check_entries(self, expected):
+        # Same boundary as the board: work products are never proof inputs.
+        names = {entry.name for entry in self.event.iterdir()}
+        for name in names & {"work", "ceo-evidence"}:
+            st = (self.event/name).lstat()
+            self.n.require(stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid(), "changed")
+            names.remove(name)
+        self.n.require(names == expected, "changed")
+
+    def segment_snapshot(self, seq):
+        # Only at recovery entry and the two commit points, never on each RPC.
+        n = self.n
+        events = n.directory(self.root/"events")
+        names = ["%02d"%i for i in range(self.first,seq+1)]
+        n.require({p.name for p in events.iterdir()} == set(names), "changed")
+        def identity(path):
+            st = path.lstat()
+            return st.st_dev, st.st_ino
+
+        snapshot = [identity(events)]
+        for name in names:
+            directory = n.directory(events/name)
+            snapshot.append(identity(directory))
+            if name == names[-1]:
+                break
+            path = directory/"finished.json"
+            raw = n.private(path)
+            done = n.parse(raw)
+            n.require(type(done) is dict and set(done)=={"status","at"}
+                      and done["status"] in ("closed","quiet","no_send")
+                      and type(done["at"]) in (int,float)
+                      and self.w.start <= done["at"] <= self.w.wall, "changed")
+            snapshot.append((identity(path), n.digest(raw)))
+        return snapshot
+
+    def before_finish_write(self, segment):
+        self.check()
+        if segment is not None:
+            self.n.require(self.segment_snapshot(int(self.event.name)) == segment, "changed")
+        self.check_entries({p.name for p in self.pins if p.parent == self.event})
+        fcntl.flock(self.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.n.require(os.path.samestat(os.fstat(self.lock_fd), self.n.directory(self.root).lstat()), "changed")
+        self.w.guard()
+
+    def finish(self, *, recovery_exit, segment=None):
         self.check()
         self.tail_start=self.w.tick
         self.disconnects=0
         answer=self.proof()
-        self.check()
-        self.save("resume-proof",dict(**answer,messages={r:self.n.digest(t.encode())
-                                                        for r,t in self.messages.items()}))
-        self.check()
+        messages={r:self.n.digest(t.encode()) for r,t in self.messages.items()}
+        self.before_finish_write(segment)
+        self.save("resume-proof",dict(**answer,managerAnchor=self.anchor_digest(),
+                                      recoveryExit=recovery_exit,messages=messages))
+        self.before_finish_write(segment)
         self.save("finished",dict(status="closed",at=self.w.wall))
         self.tail=None
         self.stage="interval"
@@ -253,14 +331,30 @@ class _Session:
         end=prior._read(n,self.root/"exit.json",self.pins)
         n.require(end.get("stage")=="closed_proof" and end["status"]=="read_unavailable","blocked")
         events=self.root/"events"
-        seq=len(list(events.iterdir()))
+        n.require(set(end)=={"status","stage","at","tick","tail","seq","managerAnchor"}
+                  and type(end["seq"]) is int and self.first<=end["seq"]<=288,"blocked")
+        seq=end["seq"]
+        segment=self.segment_snapshot(seq)
         self.event=n.directory(events/("%02d"%seq))
         n.require(not any(os.path.lexists(self.event/name) for name in ("finished.json","resume-proof.json")),"blocked")
         tail=prior._read(n,self.event/"tail.json",self.pins)
         n.require(self.pins[self.event/"tail.json"]==end["tail"] and tail["event"]==self.event.name
                   and tail["once"]==self.pins[self.root/"once.json"],"changed")
-        n.require(w.start<=tail["at"]<=end["at"]<=w.wall and tail["tick"]<=end["tick"]<=w.tick
+        self.tail,self.tail_at=end["tail"],tail["at"]
+        anchor=self.event/"manager-anchor.json"
+        if end["managerAnchor"] is None:
+            n.require(not os.path.lexists(anchor),"changed")
+        else:
+            n.require(prior._hash(end["managerAnchor"]),"changed")
+            self.pins[anchor]=end["managerAnchor"]
+        n.require(all(type(x[k]) in (int,float) for x in (tail,end) for k in ("at","tick"))
+                  and w.start<=tail["at"]<=end["at"]<=w.wall and tail["tick"]<=end["tick"]<=w.tick
                   and all(abs(x["at"]-x["tick"]-w.base)<5 for x in (tail,end)),"clock")
+        expected=set(tail["files"]) | {"tail.json"}
+        if self.anchor_digest():
+            expected.add(anchor.name)
+        self.check_entries(expected)
+        n.require("manager-anchor.json" not in tail["files"],"changed")
         for name,digest in tail["files"].items():
             n.require(Path(name).name==name and name not in (".","..","tail.json"))
             self.pins[self.event/name]=digest
@@ -274,7 +368,7 @@ class _Session:
         self.scan=read("scan")
         result=read("result")
         self.route(result["first_role"])
-        n.require(result["route"]==result["status"]=="candidate" and result["seq"]==seq)
+        n.require(result["route"]==result["status"]=="candidate" and type(result["seq"]) is int and result["seq"]==seq)
         for role,text in self.messages.items():
             intent=read(role+"-intent")
             tx=read(role+"-transport")
@@ -284,13 +378,16 @@ class _Session:
             self.intents[role]=intent
             if role!="manager":
                 vp=read(role+"-verified")
-                n.require(read(role)==dict(event=self.event.name,next=True) and vp["advance"] is True
+                receipt=read(role)
+                n.require(receipt==dict(event=self.event.name,next=True) and receipt["next"] is True
+                          and vp["advance"] is True
                           and vp["receipt"]==self.pins[self.event/(role+".json")]
                           and vp["evidence"]==self.pins[self.event/(role+".md")],"invalid_receipt")
                 self.matched[role]=vp["turn"]
-        n.require(read("closed")==dict(event=self.event.name,closed=True),"not_closed")
+        ack=read("closed")
+        n.require(ack==dict(event=self.event.name,closed=True) and ack["closed"] is True,"not_closed")
         self.stage="closed_proof"
-        self.finish()
+        self.finish(recovery_exit=self.pins[self.root/"exit.json"], segment=segment)
         return "recovered_closed"
 
     def loop(self,scout):
@@ -303,10 +400,10 @@ class _Session:
         wide=cfg["day"].get("intensive") is True
         wakes=0
         self.wait(35)
-        for seq in range(1,289):
+        for seq in range(self.first,289):
             if limit is not None and wakes>=limit:
                 return "limit"
-            if seq>1:
+            if seq>self.first:
                 self.check()
                 while w.wall-self.scan["at"]<interval or w.tick-self.scan["tick"]<interval:
                     self.wait(min(15,max(.05,interval-w.wall+self.scan["at"],interval-w.tick+self.scan["tick"])))

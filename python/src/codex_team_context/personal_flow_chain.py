@@ -305,7 +305,8 @@ def _read(n,cfg,event,scan,intents,messages,templates,rpc,*,fresh=False):
         if matches[role]["completedAt"] is None:
             # Only the unique matched Manager turn, after validation of all cuts.
             if fresh and role=="manager" and role in busy:
-                return dict(idle=False,pending={r:m["turn"] for r,m in matches.items()})
+                return dict(idle=False,pending={r:m["turn"] for r,m in matches.items()},
+                            startedAt=matches["manager"]["startedAt"])
             return {"idle":False}
     return dict(idle=True,**_view(heads,busy),matched={k:v["turn"] for k,v in matches.items()},chain=chain)
 
