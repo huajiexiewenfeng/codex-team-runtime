@@ -129,7 +129,7 @@ For onboarding, role-dependent continuation or recall, team delivery, acceptance
 and membership changes apply [team context](references/team-context.md) and
 the [identity boundary](references/operations.md#identity-and-actor-boundary).
 For linked roles use verified current hostId and threadId with `team_context.read`. Recover team,
-leader and duties. Include the reference and verified read arguments in member
+leader and duties. Apply [role handoffs](references/team-context.md#shared-collaboration-duties) on that same read. Include the reference and verified read arguments in member
 handoffs. Registration, readiness and dispatch authorization are separate.
 Only the authorized Manager maintains membership with required consent.
 

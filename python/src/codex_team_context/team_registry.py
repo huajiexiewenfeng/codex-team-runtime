@@ -13,7 +13,7 @@ from typing import Any
 
 from .core import ContextError
 from .registry_store import RegistryStore
-from .team_policy import POLICY_REVISION, ROLE_DUTIES, SHARED_RULES, onboarding_receipt
+from .team_policy import POLICY_REVISION, ROLE_DUTIES, SHARED_RULES, onboarding_receipt, role_guidance
 
 
 REGISTRY_SCHEMA_VERSION = 2
@@ -628,6 +628,7 @@ class TeamRegistry:
             capsule.update({
                 "sharedRules": list(SHARED_RULES),
                 "roleDuties": list(ROLE_DUTIES[member["role"]]),
+                "roleGuidance": role_guidance(member["role"]),
                 "onboardingReceipt": current_receipt,
             })
             if member["role"] == "Manager":

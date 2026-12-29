@@ -7,7 +7,7 @@
 
 **让多个 Codex 会话一起交付一项任务。** 你和 Manager 定方案，Worker 分头执行，Manager 核对结果、安排返工并验收。下次打开对话，团队可以从已有记录找回分工和进度。
 
-[验收示例](#三项测试都过了为什么还要返工) · [成员与模型用量](#成员与模型用量) · [工作台图集](docs/workbench-tour.md) · [离线体验](#离线体验) · [安装与升级](#安装与升级) · [第一次组队](#第一次组队) · [操作手册](docs/operations-guide.md) · [发布版本](https://github.com/huajiexiewenfeng/codex-team-runtime/releases)
+[角色职责与交接](docs/roles.md) · [验收示例](#三项测试都过了为什么还要返工) · [成员与模型用量](#成员与模型用量) · [工作台图集](docs/workbench-tour.md) · [离线体验](#离线体验) · [安装与升级](#安装与升级) · [第一次组队](#第一次组队) · [操作手册](docs/operations-guide.md) · [发布版本](https://github.com/huajiexiewenfeng/codex-team-runtime/releases)
 
 需要自动更新用量日报时，可在本机[配置工作台增量刷新](docs/workbench-metrics-refresh.md)。默认关闭，配置文件和会话数据留在本机。
 

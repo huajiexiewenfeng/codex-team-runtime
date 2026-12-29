@@ -14,7 +14,7 @@ import {buildStateTimeline} from '../src/task-timeline-state.mjs';
 import {prepareSubmissionNotice} from '../src/submission-notice.mjs';
 import {hash} from '../src/dispatch-contract.mjs';
 const at='2026-10-01T00:00:00.000Z',source={kind:'manual',ref:'synthetic-e04-no-send'},caller={hostId:'test-host',threadId:'manager'};
-async function fixture(t){
+async function fixture(t,body){
  const dir=await realpath(await mkdtemp(join(tmpdir(),'e04-')));t.after(async()=>{assert.ok(resolve(dir).startsWith(await realpath(tmpdir())+sep));await rm(dir,{recursive:true,force:true});});
  const statePath=join(dir,'state.json'),registryPath=join(dir,'registry.json');
  let s=createState({teamId:'team',name:'Team',source,members:['Manager','Liaison','Worker'].map(role=>({id:role.toLowerCase(),name:role,role,lifecycle:'active',binding:{status:'bound',hostId:'test-host',threadId:role.toLowerCase()}}))},at);
@@ -22,7 +22,7 @@ async function fixture(t){
  s={...s,schemaVersion:2,registry:{registryId:'registry',registryPath,teamId:'team',migrationId:'migration',sourceSha256:'a'.repeat(64),sourceVersion:s.version,phase:'active',teamRevision:1,readyMemberIds:['manager','worker']}};
  await writeFile(statePath,JSON.stringify(s));await writeFile(registryPath,'fixture');
  const options={at,exporter:async state=>({registryId:'registry',teamId:'team',teamRevision:1,migrationId:'migration',statePath,members:state.members,readyMemberIds:['manager','worker']})};
- const brief={schemaVersion:1,teamId:'team',roundId:'r',taskId:'t',actor:caller,text:' Exact 中文 😀\r\nbody "\\ ',scope:'Authorized fixture task',materialRefs:['fixture-source'],authorizationRef:'fixture-authority',dependencyRef:'fixture-dependencies'};
+ const brief={schemaVersion:1,teamId:'team',roundId:'r',taskId:'t',actor:caller,text:body??' Exact 中文 😀\r\nbody "\\ ',scope:'Authorized fixture task',materialRefs:['fixture-source'],authorizationRef:'fixture-authority',dependencyRef:'fixture-dependencies'};
  const {briefRef}=await freezeDispatchBrief(statePath,brief,options);
  const event={id:'enqueue',type:'enqueue',actor:'manager',caller,at,source:{kind:'manual',ref:briefRef},roundId:'r',taskId:'t',title:'Task',workerId:'worker',required:true,assignedAt:null};
  s=await transact(statePath,s.version,event,options);
@@ -158,4 +158,23 @@ test('E04 late receipt survives Worker readiness loss while new sends remain fen
  const result=await x.result(p.attemptId,'accepted',{}, {exporter});assert.equal(result.status,'recorded',JSON.stringify(result));
  assert.deepEqual((await readRawState(x.statePath)).registry.readyMemberIds,['manager']);
  const y=await fixture(t);const blocked=await y.prepare({}, {exporter:async s=>({...await y.options.exporter(s),teamRevision:2,readyMemberIds:['manager']})});assert.equal(blocked.sendNow,false);assert.equal((await readRawState(y.statePath)).version,2);
+});
+
+test('Runtime RSI handoff uses the repository Skill text before E04 freeze only',async t=>{
+ const ref = name => readFile(new URL('../skills/manager-session/references/'+name+'.md',import.meta.url),'utf8');
+ const sentence = (await ref('dispatch-runtime')).split('\n').find(line=>line.includes('> Runtime RSI ')).split('> ')[1];
+ assert.match(sentence,/所属 Manager.*Worker.*授权副本.*证据.*独立验收/);
+ assert.match(await ref('activation'),/仅接入.*现在不执行业务/s);
+ assert.match(await ref('team-context'),/roleGuidance.*handoff reminder/);
+ assert.match(await ref('operations'),/owning Manager decides acceptance/);
+ const body = sentence+'\nTeam team, round r, task t, Worker worker. Fixture only.';
+ const x=await fixture(t,body), p=await x.prepare();
+ assert.equal(p.sendNow,true);
+ const args=p.hostRequest.arguments;
+ assert.deepEqual(Object.keys(args).sort(),['hostId','prompt','threadId']);
+ assert.equal(args.threadId,'worker');
+ assert.equal(args.hostId,'test-host');
+ assert.equal(args.prompt.split('\n\n').at(-1),body);
+ assert.equal((await x.prepare()).sendNow,false);
+ assert.equal((await x.status({operation_id:'p1',attempt_id:p.attemptId,include_content:true})).brief.text,body);
 });

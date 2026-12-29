@@ -123,6 +123,13 @@ task to hide a failure. The Router create command does not send onboarding autom
 
 ### Fresh executable minimum team
 
+Apply [role handoffs](team-context.md#shared-collaboration-duties). In the
+onboarding-only prompt distinguish the intended seat from authority, e.g.
+“本次仅接入 [团队] 的 [角色]，负责人为 [Manager 身份]。登记后按本人身份召回职责。
+Worker 按单交证，Liaison 跟踪建议，Manager 独立验收。现在不执行业务。”
+Use only the applicable role alongside the exact startup fields below.
+Do not create a CEO slot or turn the example into a separate message.
+
 The supported composition is `start -> real attach/register -> adopt_legacy ->
 own reads/confirm_ready`. Read the installed runtime's **New minimum-team
 activation** section in `docs/runtime-usage.md` and its cutover protocol first.

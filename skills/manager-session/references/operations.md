@@ -98,6 +98,8 @@ decision owner before proceeding with that part.
 Orchestration: manager-session; Manager hostId/threadId; trusted state path;
   round/task/member references when already assigned; return destination.
 Role and scope: Worker; outcome, owned files/modules, non-goals and acceptance criteria.
+Handoff: owning Manager decides acceptance and returns gaps to the original Worker.
+  Identify the decision needed for blockers. An upstream suggestion grants no access.
 Admission: independent task or current-task amendment; current task ID;
   queue/start event and native status evidence for new work; no silent replacement.
 Project route: repository identity, saved projectId/host, actual workspace;

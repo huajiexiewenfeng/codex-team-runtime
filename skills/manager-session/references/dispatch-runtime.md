@@ -9,7 +9,14 @@ For legacy attempts, use [delivery recovery](delivery-recovery.md).
 1. Select the authorized queued task and its exact formal Worker. Confirm the
    original scope, prerequisites, current native idle state, unregistered work,
    and sole sender. Do not create or message another task merely to probe it.
-2. Freeze the brief when writing the normal handoff material, using the trusted
+2. Apply the [Worker composition contract](operations.md#worker-composition-contract)
+   inside the existing brief text before freezing new work. For example, adapt
+   this sentence to the verified grant and include the ordinary identity,
+   evidence and scope references. Never append it to a frozen prompt.
+
+   > Runtime RSI 异常由所属 Manager 负责。Worker 仅在授权副本复现，提交对照、证据与缺口。遇到越权先停报原 Manager，由其独立验收或退回返工。
+
+   Freeze the brief when writing the normal handoff material, using the trusted
    checkout's `dispatch-freeze <state.json> <brief.json>`. See `docs/e04-dispatch-runtime-usage.md`
    for the closed JSON format. New enqueue source.ref is the returned briefRef.
    Existing queued tasks need a verified copy bound to enqueueEventId and

@@ -162,6 +162,37 @@ is not a safe retry. Do not retry a version conflict blindly.
 
 ## Shared collaboration duties
 
+When explicitly enabled, apply the [single-task origin check](#single-task-origin-check-opt-in-foreground-only)
+at the same authorized checkpoint.
+
+A formal Worker doing research takes a Manager assignment and returns evidence
+for Manager acceptance. Long-lived and dynamic Workers share that duty.
+A dedicated research seat cannot substitute for a Worker or vice versa.
+Only with separate authorization may a paired Liaison request a frozen check.
+Manager controls execution and verifies receipts and usage (local steps or
+native tokens). Liaison assesses the findings. Unknown execution stays on
+hold with Manager, without resending. Neither seat directs business work.
+
+On onboarding and foreground recovery use the current registered role, leader,
+scope and original task. Read optional `roleGuidance` as a handoff reminder
+only. Its editorial revision is independent of policyRevision. Older readers
+and unlinked teams use these same instructions with their existing identity
+checks. Do not re-register, replay a message or demand new consent for a
+missing reminder. A title, CEO request or personal Liaison binding cannot
+substitute for team identity, authorization, or a verified destination.
+
+The founder may contact any role directly. An optional personal CEO evaluates
+goals, priorities and resources, names the owning Manager and coordinates across
+teams within authority. CEO reports results and gaps to the founder, returns weak
+evidence to its owner and escalates major direction, spending and authority
+gaps to the founder. Unless explicitly excepted by the founder for this one
+request, CEO does not troubleshoot, code, collect, browse, test or deploy. Even a one-off exception cannot bypass the Manager to dispatch
+business Workers or override host gates.
+Liaison may investigate and revisit authorized facts, offering evidence,
+counterexamples and recommendations to the owning Manager. A suggestion
+does not open a task. For a Runtime RSI anomaly the owning Manager checks
+scope, delegates the reproduction and independently verifies the result.
+
 - Manager owns team membership, scope, coordination and independent review/
   acceptance; Worker completion is a cue to inspect actual evidence.
 - A member's role persists across tasks. Apply [direct Worker requests](operations.md#direct-requests-to-a-worker)
@@ -185,6 +216,16 @@ state/task references, authorized model/effort, scope and return destination. A
 generic read response is not a substitute for the task brief. Existing members are
 not recreated, renamed, interrupted or reconfigured merely to refresh the rules.
 
+### Active RSI assignments with one verified mandate
+
+Only for a current, expressly authorized RSI assignment at a normal foreground or already authorized report checkpoint. Preserve the original scope, work in progress, data access and any pauses. Check the original mandate and [foreground entry](#installed-foreground-entry-for-a-single-task) before contacting any role. Use the original Manager and actual team bindings. No new timer, background job, publication, system access or grant follows from these instructions.
+
+- Liaison independently selects the most consequential unresolved question within the team's current goal. Start with the latest authorized outcome and a counterexample. Compare the same published version, reporting window, timezone, sample and denominator. Identify misleading alternatives, an observable prediction and a reason to stop. A missing observation stays pending. Return the suggestion, evidence gap and next eligible observation to the original Manager on the authorized route.
+- At an existing authorized intake, result or resume checkpoint, the original Manager checks the same team, round and item for new evidence before beginning anything. Use the approved goal-aware RSI entry and its read-only `pending()` where available. Never recreate a finished item or restart a paused collector. Verify distinct observations, then `observe` and `follow` only with actual evidence and the appropriate independent opinion. Check that the board has exactly one matching key. Additional observations may reopen review, never an automatic decision.
+- On article work, verify frozen selection scores, adopted title and version against the unique publication before attributing outcomes. On video work, check clip, platform and receipt together. Use the team's own agreed window and guardrails. Do not infer business gains from a technical test. Keep missing spending unknown.
+- Where evidence justifies a new trial, the assigned Manager freezes the metric, baseline, target, sample and guardrails before a formal Worker assignment, reviews the result independently and records the actual decision and gap. No host permission means no send. Return only the specific gap to the originating task, never switch transport, issue a substitute role, or repeatedly seek the same authorization.
+
+
 ## Linked teams and migration boundary
 
 Unlinked schema-2 teams remain context-only. Explicit `adopt_legacy` upgrades the
@@ -204,3 +245,27 @@ Legacy `--index` remains read-only with Node identity authority; never use it to
 bypass a linked Registry failure. Missing files/errors are not unregistered null.
 Follow forward recovery with the same operation/request; never restore an old
 Node snapshot after Registry commit. See `<runtime-root>/docs/team-context.md`.
+
+## Single-task origin check (opt-in foreground only)
+
+For an explicitly integrated trusted host, use the verified checkout's
+`docs/task-origin.md` and `scripts/task-grant.mjs` before the existing handoff.
+Keep the original task ID and exact scope. A direct Manager origin covers
+only its own team. Check Manager → Liaison research, Manager → formal Worker
+dispatch/rework and authorized reverse reports against current bindings.
+Never infer consent from a CEO relay or a hash. Reuse covered internal steps
+without asking again. Aggregate actual gaps once at the original request.
+Missing host permission means hold. Denied, unknown or accepted delivery
+means no resend. No result grants transport, publication, payment, permission
+changes, timers or other work. Keep original E03/E04, host checks and all
+unrelated workflows unchanged. Do not install or switch runtimes to recover.
+
+### Installed foreground entry for a single task
+
+When the current verified Runtime includes it, follow its `docs/task-authority.md` and `scripts/task-authority.mjs` before a covered new handoff or resume. Check the same original request, frozen scope, current bindings and actual delivery history for each authorized step. Reuse the original task on receipt and review. Treat `coordination-evidence` as evidence alone. If the host has no independent sending permission, keep the original work pending and return the gap to the origin once. Never approve transport from a relay, never ask for the same permission in every team and never bypass a refusal. All existing active work retains its original rules and receipts.
+
+### Single sender for a directly approved article or video task
+
+On a new task or its normal continuation, consult the verified installed Runtime's `docs/owner-mail.md` when the founder explicitly designates the original requesting thread for delivery. Verify the user's actual task, action scope, the designated sender and the original team independently. A relay cannot grant native messaging rights. Reuse the same verified task instead of requesting separate user confirmation in each chat. The registered Manager decides on the team's own Liaison and Worker and retains responsibility for acceptance. Only the original sender may relay the Manager's exact frozen text in this mode. Do not send in parallel.
+
+Use `docs/manager-origin.md` only for a fresh eligible E04 request with a live, pre-opened original foreground. Check the native result before recording delivery. Worker submits through the existing formal path. Without independent sending permission stop after submission. Manager checks supervision-plan, receives the exact submission and independently verifies it before deciding. Keep unknown attempts on hold. Do not recreate tasks, change models or use this mode to repeat a prior send. Preserve unrelated tasks and existing receipts.

@@ -131,3 +131,37 @@ test('an active Manager must be the same active leader in the Registry capsule',
   }
   assert.equal((await evaluate(envelope(data))).recovered, true);
 });
+
+test('optional role reminder is bounded and cannot replace identity, policy or consent', async () => {
+  const data = capsule();
+  const legacy = await evaluate(envelope(data));
+  const guide = {revision:1, scope:'提示，不授予权限', organization:'CEO 交原 Manager', handoff:'独立验收'};
+  const read = roleGuidance => evaluate(envelope({...data, roleGuidance}));
+  assert.deepEqual(await read({...guide, body:'private extra',dispatchAllowed:true}),
+    {...legacy, roleGuidance:guide});
+  for (const bad of [null, {}, {...guide, revision:2}, {...guide, scope:'x'.repeat(257)}])
+    assert.deepEqual(await read(bad), legacy);
+  const large = {...data, roleDuties:['x'.repeat(12000)]};
+  const before = await evaluate(envelope(large));
+  assert.equal(before.recovered,true);
+  const long = '长'.repeat(250);
+  assert.deepEqual(await evaluate(envelope({...large,
+    roleGuidance:{revision:1,scope:long,organization:long,handoff:long}})),before);
+  assert.equal((await evaluate(envelope({...data,roleGuidance:guide,dispatchAllowed:true}))).recovered,false);
+});
+
+test('foreground recovery separates Worker acceptance from research advice', async () => {
+  const read = file => readFile(new URL('../'+file, import.meta.url),'utf8');
+  const recovery = await read('skills/manager-session/references/team-context.md');
+  assert.match(recovery, /dedicated research seat cannot substitute for a Worker/);
+  assert.match(recovery, /CEO reports results and gaps to the founder/);
+  assert.match(recovery, /one-off exception cannot bypass the Manager/);
+  const doc = await read('docs/roles.md');
+  for (const label of ['正式执行 Worker','承担研究的正式 Worker','本地确定性研究席',
+    '原生研究席','工具','临时助手']) {
+    assert.ok(doc.split('\n').some(line=>line.startsWith('| '+label+' |') || line.startsWith('| ['+label+']')));
+  }
+  assert.match(doc,/本地确定性研究席.*计算步数/);
+  assert.match(doc,/原生研究席.*Token.*费用未知不记零/);
+  assert.match(doc,/动态 Worker.*仍占名额/);
+});

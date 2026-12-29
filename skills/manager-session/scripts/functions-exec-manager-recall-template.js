@@ -82,9 +82,17 @@ async function recallManager(request) {
         phase: runtime.phase, teamRevision: runtime.teamRevision, runtimeRoot: runtime.runtimeRoot,
         pythonExecutable: runtime.pythonExecutable};
     }
-    // Conservative ASCII-escaped size; keep full rules or return bounded unknown.
-    if (JSON.stringify(projected).replace(/[^\x00-\x7f]/g, '______').length > 14_000)
-      return unknown('over_budget');
+    // Optional editorial guidance cannot crowd out a valid legacy projection.
+    const fits = value => JSON.stringify(value).replace(/[^\x00-\x7f]/g, '______').length <= 14_000;
+    if (!fits(projected)) return unknown('over_budget');
+    const hint = capsule.roleGuidance;
+    if (object(hint) && hint.revision === 1) {
+      const {scope, organization, handoff} = hint;
+      if ([scope, organization, handoff].every(v => str(v) && v.length <= 256)) {
+        const extended = {...projected, roleGuidance: {revision: 1, scope, organization, handoff}};
+        if (fits(extended)) return extended;
+      }
+    }
     return projected;
   } catch {
     return unknown('invalid_capsule');

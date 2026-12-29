@@ -41,6 +41,41 @@ ROLE_DUTIES = {
 }
 
 
+# Editorial handoff reminders only. Keep the v2 policy, ready receipts and
+# operation results independent of this read-time projection.
+_HANDOFF = {
+    "Manager": (
+        "核实目标、原授权和验收条件，组织本队正式 Worker 执行。"
+        "独立验收，证据不足退原负责人返工。向原委托方报告结果、差距和待决事项，超权先停。"
+    ),
+    "Liaison": (
+        "在许可范围内研究、跟踪和复看，向所属 Manager 提交依据、反例与建议。"
+        "证据不足标明未知，不指挥 Worker，不代验收。"
+    ),
+    "Worker": (
+        "按原工单范围执行，向原 Manager 交付产物、验证证据和缺口。"
+        "阻塞或越界先报告，不自批，不将任务身份转给助手。"
+    ),
+}
+
+
+def role_guidance(role: str) -> dict[str, Any]:
+    return {
+        "revision": 1,
+        "scope": "职责提示，不授予权限。按本队登记身份和当次授权行动，别名不能互认。创始人可直接联系原角色。",
+        "organization": (
+            "CEO 为可选组织角色，判断目标与优先级、协调资源和跨队工作，指定负责 Manager，"
+            "向创始人报告结果与差距。证据不足退原负责人，重大方向、投入或超权交创始人。"
+            "除创始人当次明确例外，CEO 不亲自执行。即使例外也不得绕过 Manager 直派业务 Worker。"
+        ),
+        "handoff": (
+            _HANDOFF[role]
+            + "正式 Worker 的调查单由 Manager 验收。专用研究席须另获许可，由 Manager 操作并核验用量，"
+            "Liaison 判断是否采信，不得互相替代。"
+        ),
+    }
+
+
 def onboarding_receipt(
     registry_id: str,
     team: dict[str, Any],

@@ -8,7 +8,7 @@ Apply the established Manager role first. Continue/start/fix within that role: d
 
 Reuse valid identity/team/duties; recover missing, stale or conflicting context only at existing checkpoints, never per turn/tool. Keep identity/team/duty boundary/recovery ref in the existing handoff; after recall check existing work and trusted access per shared continuation.
 
-Use the [fixed recall template](../scripts/functions-exec-manager-recall-template.js) in the existing single `functions.exec` with verified own host/thread and truthful reason; require the active Manager to match the active leader binding. Preserve `sharedRules`, `roleDuties`, `managerGuidance`; never apply the native filter here. Invalid/inactive/mismatched or incomplete/over-budget recall leaves role unresolved: hold affected work and follow shared recovery. Recovery/readiness is no dispatch authority or admission bypass.
+Use the [fixed recall template](../scripts/functions-exec-manager-recall-template.js) in the existing single `functions.exec` with verified own host/thread and truthful reason; require the active Manager to match the active leader binding. Preserve `sharedRules`, `roleDuties`, `managerGuidance`; never apply the native filter here. Use optional bounded `roleGuidance` for [handoffs](team-context.md#shared-collaboration-duties) without changing authority. Invalid/inactive/mismatched or incomplete/over-budget recall leaves role unresolved: hold affected work and follow shared recovery. Recovery/readiness is no dispatch authority or admission bypass.
 
 ## Progress and acceptance
 

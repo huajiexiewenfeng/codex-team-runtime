@@ -1,6 +1,6 @@
-import { open, readFile, rename, unlink, link } from 'node:fs/promises';
+import { open, lstat, readFile, rename, unlink, link } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { validate, evolve } from './runtime.mjs';
 import { projectRegistryState, withFileLocks, withStateGuard } from './registry-projection.mjs';
@@ -20,10 +20,23 @@ async function replace(temp,path) {
   }
  }
 }
+// All state writers share this primitive with unrelated exports and ledgers.
+// Custom state paths use the same serialized runtime schema as state.json.
+async function stateMode(path, content) {
+ if(process.platform!=='darwin' && process.platform!=='linux') return;
+ if(basename(path)!=='state.json') {
+  if(typeof content!=='string'||!content.includes('"rounds"')||!content.includes('"tasks"')) return;
+  try { validate(JSON.parse(content)); } catch { return; }
+ }
+ let s;
+ try { s=await lstat(path); } catch(error) { if(error.code==='ENOENT') return; throw error; }
+ if(s.isFile() && s.uid===process.getuid() && !(s.mode & 0o077)) return s.mode & 0o600;
+}
 // Same-directory temporary file: readers see either the old or the complete new file.
 export async function atomicWrite(path, content, exclusive=false) {
  const temp=`${path}.${randomUUID()}.tmp`; let handle;
- try { handle=await open(temp,'wx'); await handle.writeFile(content,'utf8'); await handle.sync(); await handle.close(); handle=null;
+ const mode=exclusive ? undefined : await stateMode(path,content);
+ try { handle=await open(temp,'wx',mode); await handle.writeFile(content,'utf8'); await handle.sync(); await handle.close(); handle=null;
   if(exclusive) await link(temp,path); else await replace(temp,path);
  } finally { if(handle) await handle.close(); await unlink(temp).catch(e=>{if(e.code!=='ENOENT') throw e;}); }
 }
