@@ -1,6 +1,18 @@
-# personal-mac · P0 交付与架构评审
+# personal-mac · 交付与架构评审
 
-2026-12-29 · 评审范围为 `personal-mac`。第三轮聚焦 A04、A05 与续窗定位。P1 保持暂停。
+本系列始于 2026-12-29。第四轮材料更新于 2026-12-31，仅涉及 `personal-mac`。其余 P1 暂停，待独立评审后再决定。
+
+## 第四轮 · 记录归属、复看依据与职责交接
+
+建议先读[本轮差异](https://github.com/huajiexiewenfeng/codex-team-runtime/compare/6cdf74b9e21f43120221d5412cb04a00ce3e9d1d...a648783f12414a2e919a119d8aa7e0341065e9d4)和随附测试，独立推演失败场景，再对照历史报告与维护者的验收结论。第四轮外部意见尚待提交。
+
+| 先查什么 | 固定变更 | 再看什么 |
+| --- | --- | --- |
+| 一条被拒的记录会不会把目标、复看或 Token 转给同号项目 | [R35 · 46aeabf](https://github.com/huajiexiewenfeng/codex-team-runtime/commit/46aeabf181d2d344a452b4ab381068f59abbb48d) | [来源归属验收](round-4/01-source-acceptance.md) |
+| 复核人看完一版后，另一版先到，哪一版仍需复看 | [F09/A21 · b1fd6e3](https://github.com/huajiexiewenfeng/codex-team-runtime/commit/b1fd6e33d5c02f2416130bc7c33d82fce26183f0) | [复看验收、发布试点与恢复边界](round-4/02-review-acceptance.md) |
+| 谁判断、谁跟进、谁能派工和签收，忙时或中断后怎样接续 | [职责分工 · a648783](https://github.com/huajiexiewenfeng/codex-team-runtime/commit/a648783f12414a2e919a119d8aa7e0341065e9d4) | [职责表](../../roles.md)及 [CEO 入口](../../../skills/ceo-session/SKILL.md) |
+
+比较基线为[第三轮独立评审](round-3/02-independent-window-review.md)所在的 [6cdf74b](https://github.com/huajiexiewenfeng/codex-team-runtime/tree/6cdf74b9e21f43120221d5412cb04a00ce3e9d1d)。本轮没有改研究窗口的写入与恢复策略。R31、R33 的覆盖与时序问题仍需处理，R32、R34 保留原有证据边界。窗口恢复与新版复看是两套不同的协议。
 
 ## 第三轮 · 窗口专项复核
 
